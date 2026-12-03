@@ -37,7 +37,7 @@ const pgdbaFinal = q4.rows.filter((r) => r[1] === "PGDBA").slice(-1)[0];
 const fmt = (n) => Number(n).toLocaleString("en-IN");
 const A = D.ask, EV = D.ask_eval;
 const failed = D.tests.tests.filter((t) => t.outcome !== "passed");
-const pgVersion = (D.environment.postgres || "").split(" on ")[0];
+const pgVersion = ((D.environment.postgres || "").match(/PostgreSQL [0-9.]+/) || [""])[0];
 
 // ------------------------------------------------------------ presentation
 const pres = new pptxgen();

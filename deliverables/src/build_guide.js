@@ -90,13 +90,13 @@ const qa = [
 ];
 
 const prep = [
-  { m: 1, slides: "1–5", time: "0:00–3:45", nums: [`${c.student} students, ${c.company} companies, 15 business rules`, "Constructs: overlapping (o), disjoint (d), weak entity, aggregation, union (U)"],
+  { m: 1, slides: "1–5", time: "0:00–3:15", nums: [`${c.student} students, ${c.company} companies, 15 business rules`, "Constructs: overlapping (o), disjoint (d), weak entity, aggregation, union (U)"],
     must: ["The three anomalies with the Northbridge example", "Why APPLIES_TO is aggregated", "Overlapping vs disjoint; total vs partial", "Category = Company ∪ Alumnus"] },
-  { m: 2, slides: "6–8", time: "3:45–7:30", nums: [`${cat.tables} tables, ${cat.constraints.f} foreign keys`, "FD1–FD9; Eligibility and Program come from 3NF"],
+  { m: 2, slides: "6–8", time: "3:15–6:30", nums: [`${cat.tables} tables, ${cat.constraints.f} foreign keys`, "FD1–FD9; Eligibility and Program come from 3NF"],
     must: ["Mapping steps 1, 2, 5, 6, 8A, 9", "Super / candidate / primary / alternate with placement_cycle", "Walk UNF → 1NF → 2NF → 3NF on the diagram", "Heath's theorem; the Panel 3NF-not-BCNF trap"] },
-  { m: 3, slides: "9–12", time: "7:30–11:15", nums: [`${cat.constraints.c} CHECK, ${cat.constraints.u} UNIQUE, 1 EXCLUDE, ${cat.indexes} indexes`, `${fmt(c.application)} applications, ${fmt(c.interview)} interviews, ${c.offer} offers`, `Q2 → ${Q[2].rows.length} students; Q5 → ${Q[5].rows.length} students`],
-    must: ["Composite FK for disjointness (read the code)", "EXCLUDE with tstzrange &&", "Data loaded through the triggers in one transaction", "Double NOT EXISTS; SUM() OVER running total"] },
-  { m: 4, slides: "13–18", time: "11:15–15:00", nums: [`${fmt(speedup)}× faster; partial index ${Math.round(perf.full_index_kb / perf.partial_index_kb)}× smaller`, "180 vs 0 rows in the injection lab", `${T.passed}/${T.total} tests passed`],
+  { m: 3, slides: "9–14", time: "6:30–11:15", nums: [`${cat.constraints.c} CHECK, ${cat.constraints.u} UNIQUE, 1 EXCLUDE, ${cat.indexes} indexes`, `${fmt(c.application)} applications, ${fmt(c.interview)} interviews, ${c.offer} offers`, `Q2 → ${Q[2].rows.length} students; Q5 → ${Q[5].rows.length} students`],
+    must: ["Composite FK for disjointness (read the code)", "EXCLUDE with tstzrange &&", "Data loaded through the triggers in one transaction", "Double NOT EXISTS; SUM() OVER running total", "Ask PlaceIQ: RAG → AI writes SQL → sqlglot validator → read-only role; the seven layers; free AI fallback"] },
+  { m: 4, slides: "15–20", time: "11:15–15:00", nums: [`${fmt(speedup)}× faster; partial index ${Math.round(perf.full_index_kb / perf.partial_index_kb)}× smaller`, "180 vs 0 rows in the injection lab", `${T.total} automated tests (${T.passed} passed in the latest run)`],
     must: ["The accept flow: lock → guard → update → cascade → commit", "Run the live demo (see the Demo Runbook)", "Two-session concurrency story and lock order", "Leading-column finding on PostgreSQL 18"] },
 ];
 

@@ -22,7 +22,7 @@ const REVIEW = {
   "How many students applied to each job in final placements?": ["Correct counts, but left out the jobs that have no applicants yet", "Incomplete"],
 };
 const m_ask = () => D.tests.tests.filter((t) => t.module === "ask").length;
-const pgVersion = (D.environment.postgres || "").split(" on ")[0];
+const pgVersion = ((D.environment.postgres || "").match(/PostgreSQL [0-9.]+/) || [""])[0];
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const testsSentence = failed.length === 0
   ? `all ${T.passed} pass`
@@ -385,7 +385,7 @@ SELECT NEW.student_id, w.job_id, 'AUTO_WITHDRAWN', ..., v_when FROM withdrawn w;
 
   // ------------------------------------------------------------------ 11
   H1("11. Performance and indexing"),
-  P("The live tables are small enough that sequential scans are optimal, so indexing was measured on a 600,000-row application archive built inside a transaction. Each figure is the best of three EXPLAIN ANALYZE runs recorded by the performance tests."),
+  P("The live tables are small enough that sequential scans are optimal, so indexing was measured on a 600,000-row application archive built inside a transaction. Each figure is the best of three EXPLAIN ANALYZE runs recorded by the performance tests on PostgreSQL 18.6 (Windows 11), the version the project targets."),
   tcap("Index measurements (query: open applications for one job)"),
   table(["Configuration", "Plan", "Execution time", "Index size"], [
     ["No index", "Sequential scan of 600,000 rows", `${perf.seq_scan_ms.toFixed(3)} ms`, "—"],
