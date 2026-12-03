@@ -115,7 +115,7 @@ pre.mermaid{background:#f4f6ff;color:#111;border-radius:12px}
         <div class="fig-n"><b>22</b><span>tables, all in BCNF</span></div>
         <div class="fig-n"><b>15</b><span>business rules enforced in the DB</span></div>
         <div class="fig-n"><b>900×</b><span>faster with a partial index</span></div>
-        <div class="fig-n"><b>150</b><span>automated tests</span></div>
+        <div class="fig-n"><b>151</b><span>automated tests</span></div>
       </div>
     </div>
     <div class="route" id="route" role="img" aria-label="Path of an executive's question through seven defence layers to an answer"></div>
@@ -124,7 +124,7 @@ pre.mermaid{background:#f4f6ff;color:#111;border-radius:12px}
 </header>
 
 <nav class="toc" aria-label="Sections"><div class="toc-in">
-  <a href="#problem">Problem</a><a href="#rules">Business rules</a><a href="#er">ER diagram</a><a href="#norm">Dependencies &amp; normalization</a><a href="#schema">Relational schema</a><a href="#algebra">Relational algebra</a><a href="#index">Indexing &amp; optimization</a><a href="#triggers">Triggers &amp; transactions</a><a href="#api">REST API</a><a href="#security">Security</a><a href="#ai">Text-to-SQL &amp; RAG</a><a href="#interview">For interviews</a>
+  <a href="#problem">Problem</a><a href="#rules">Business rules</a><a href="#er">ER diagram</a><a href="#norm">Dependencies &amp; normalization</a><a href="#schema">Relational schema</a><a href="#algebra">Relational algebra</a><a href="#index">Indexing &amp; optimization</a><a href="#triggers">Triggers &amp; transactions</a><a href="#api">REST API</a><a href="#security">Security</a><a href="#ai">Text-to-SQL &amp; RAG</a><a href="#run">Run it</a><a href="#interview">For interviews</a>
 </div></nav>
 
 <section class="band" id="problem"><div class="wrap two">
@@ -308,14 +308,41 @@ Result = Qualified ÷ π skill (σ job_id = 25 (JobRequiredSkill))</pre>
     </div>
     <div class="panel">
       <h3>Free AI, or none at all</h3>
-      <p>One small client (Python standard library, no SDK) speaks the OpenAI-compatible protocol, so it works with Groq (Llama 3.3 70B), Google Gemini, OpenRouter's free models, or Ollama running locally.</p>
+      <p>One small client (Python standard library, no SDK) speaks the OpenAI-compatible protocol, so it works with OpenRouter's free models, Groq, Google Gemini, or Ollama running locally.</p>
+      <p><b>Free models come and go,</b> so the client takes a list and falls back: by default <code>openrouter/free</code>, then Nemotron 3 Ultra, then two Gemma 4 models. It skips any model that is retired or rate-limited, and remembers the one that worked. Tested live in December 2026: "Which sector pays the most?" → Consulting, 32.75 LPA, 8 hires.</p>
       <p><b>Offline mode</b> needs no key or internet: questions are matched to the verified queries, paraphrases included ("best paying sector" → average CTC by sector). If the match isn't confident, it refuses instead of answering a different question.</p>
       <p style="margin:0"><b>Self-correction:</b> if the model's SQL fails with a fixable error, such as a wrong column name, the error goes back to the model once. Security refusals are never retried.</p>
     </div>
   </div>
 </div></section>
 
-<section class="band alt" id="interview"><div class="wrap">
+<section class="band alt" id="run"><div class="wrap">
+  <h2>Run it yourself</h2>
+  <p class="lede">Needs PostgreSQL 15+ and Python 3.10+. Four steps in Windows PowerShell; the README has macOS / Linux commands and troubleshooting.</p>
+  <div class="two" style="margin-top:22px">
+    <div class="panel">
+      <h3>1 · Get the code</h3>
+      <pre>git clone https://github.com/EktaSharma-github/placeiq.git
+cd placeiq</pre>
+      <h3 style="margin-top:16px">2 · Build the database</h3>
+      <pre>.\run_all.ps1 -Password &lt;postgres-password&gt;</pre>
+      <p class="small mute" style="margin:8px 0 0">Rebuilds the schema, triggers, the read-only <code>placeiq_analyst</code> role and the seeded data. Safe to re-run.</p>
+    </div>
+    <div class="panel">
+      <h3>3 · Install the web app</h3>
+      <pre>cd app
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt</pre>
+      <h3 style="margin-top:16px">4 · Start it</h3>
+      <pre>$env:PGPASSWORD = "&lt;postgres-password&gt;"
+$env:OPENROUTER_API_KEY = "sk-or-..."   # optional
+.venv\Scripts\python main.py</pre>
+      <p class="small mute" style="margin:8px 0 0">Open <code>127.0.0.1:8000</code> for the dashboard, <code>/#/ask</code> for the AI assistant, <code>/docs</code> for the API. No key? It runs offline on the 26 verified questions.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="interview"><div class="wrap">
   <h2>Explaining it in an interview</h2>
   <p class="pitch">"I built a campus-placement database where the placement policy is enforced by PostgreSQL itself: constraints, triggers and row-locking transactions. Then I added an AI analyst that turns plain-English questions into SQL, and I treated the model's output as untrusted input, with seven layers between it and the data."</p>
   <div class="two" style="margin-top:26px">
@@ -325,7 +352,7 @@ Result = Qualified ÷ π skill (σ job_id = 25 (JobRequiredSkill))</pre>
         <li>Designed a 22-table BCNF PostgreSQL schema from an EER model, enforcing 15 business rules with constraints, triggers and an <code>EXCLUDE</code> constraint.</li>
         <li>Cut query time from 72.8 ms to 0.08 ms on 600k rows with a partial index 25× smaller than the composite alternative, verified with <code>EXPLAIN ANALYZE</code>.</li>
         <li>Built a text-to-SQL assistant with BM25 retrieval over schema docs and verified examples, running on free LLMs or fully offline.</li>
-        <li>Secured LLM-generated SQL with AST validation (sqlglot), a column-level-privileged read-only role, and statement timeouts; covered by 150 automated tests.</li>
+        <li>Secured LLM-generated SQL with AST validation (sqlglot), a column-level-privileged read-only role, and statement timeouts; covered by 151 automated tests.</li>
       </ul>
       <h3 style="margin-top:20px">A 5-minute class demo</h3>
       <ol class="flow" id="demo"></ol>
@@ -441,6 +468,7 @@ const QA = [
   ['Why didn\'t the index help on your real tables?','With about 1,200 rows the whole table fits in a few pages, so a sequential scan is cheaper than random index lookups. The optimizer chose correctly. Indexes pay off at scale, which the 600k-row archive shows.'],
   ['How do you stop the AI from running DROP TABLE?','Seven independent layers. Even if a prompt injection fooled the model, the AST validator rejects any non-SELECT node, and even if the validator had a bug, the role has no write privileges and the transaction is read-only. A test scripts a "jailbroken" model to prove it.'],
   ['Why RAG for text-to-SQL?','The model doesn\'t know this schema or the business vocabulary. Retrieval gives it only the relevant tables, the glossary ("placed" means an accepted offer) and verified examples, which is more accurate and cheaper than sending everything.'],
+  ['What if the free AI model goes down during a demo?','The client walks a list of free models and skips any that is retired or rate-limited. If all fail, offline mode still answers the 26 verified questions and paraphrases of them, and refuses anything it can\'t match confidently rather than guessing.'],
   ['What would you do with more time?','pgvector embeddings for retrieval, row-level security per user role, caching of common answers in a materialized view, and evaluating accuracy on a larger labelled question set.'],
 ];
 $('qa').innerHTML = QA.map(([q,a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
@@ -451,7 +479,7 @@ const ST = [
   ['Question','plain English',0],
   ['Input guard','injection, write intent',1],
   ['Retrieve (RAG)','schema, glossary, examples',0],
-  ['LLM writes SQL','Groq / Gemini / offline',0],
+  ['LLM writes SQL','OpenRouter free / offline',0],
   ['AST validator','sqlglot allow-list',1],
   ['Sandboxed run','read-only role, 3 s',1],
   ['Answer + chart','SQL, algebra, plan',0],
