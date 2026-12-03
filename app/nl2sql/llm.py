@@ -22,7 +22,7 @@ rate limit, so a list keeps the assistant working when one disappears.
 Browse current free models at https://openrouter.ai/models?q=free and put
 your favourites first, e.g.
     OPENROUTER_API_KEY=sk-or-...
-    LLM_MODEL=meta-llama/llama-3.3-70b-instruct:free,qwen/qwen-2.5-coder-32b-instruct:free
+    LLM_MODEL=openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free
 
 Offline mode needs no AI at all: questions are matched against the verified
 examples in the knowledge base (see service.py). That keeps a classroom demo
@@ -46,11 +46,10 @@ PROVIDERS = {
     "openrouter": {"url": "https://openrouter.ai/api/v1/chat/completions",
                    "key": "OPENROUTER_API_KEY",
                    "model": ",".join([
-                       "meta-llama/llama-3.3-70b-instruct:free",
-                       "deepseek/deepseek-chat-v3-0324:free",
-                       "qwen/qwen-2.5-coder-32b-instruct:free",
-                       "mistralai/mistral-small-3.1-24b-instruct:free",
-                       "google/gemma-3-27b-it:free",
+                       "openrouter/free",                          # OpenRouter's own router over free models
+                       "nvidia/nemotron-3-ultra-550b-a55b:free",
+                       "google/gemma-4-31b-it:free",
+                       "google/gemma-4-26b-a4b-it:free",
                    ]),
                    "json_mode": False,
                    # Optional attribution headers OpenRouter asks apps to send.

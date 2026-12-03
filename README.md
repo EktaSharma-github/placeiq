@@ -96,17 +96,17 @@ question ─▶ input guard ─▶ retrieve context (RAG) ─▶ LLM writes SQL 
 |---|---|---|
 | Groq (Llama 3.3 70B), recommended | free API key from console.groq.com | `GROQ_API_KEY` |
 | Google Gemini (2.5 Flash) | free key from aistudio.google.com | `GEMINI_API_KEY` |
-| OpenRouter (`:free` models) | free key from openrouter.ai, no card needed | `OPENROUTER_API_KEY` (tries 5 free models in turn) |
+| OpenRouter (`:free` models) | free key from openrouter.ai, no card needed | `OPENROUTER_API_KEY` (tries 4 free models in turn) |
 | Ollama | runs locally, no key, no internet | `LLM_PROVIDER=ollama` |
 | **Offline mode** (default) | nothing | no key needed |
 
 Without a key, the app runs in **offline mode**: questions are matched against the 26 verified queries by BM25, which also accepts paraphrases ("best paying sector" matches "average CTC by sector"). A question it can't match confidently is refused, never answered with the wrong query, so a classroom demo works with no internet. `LLM_MODEL` overrides the default model.
 
-**Using OpenRouter's free models.** OpenRouter adds and retires `:free` models often, and each one has its own small rate limit. So `LLM_MODEL` takes a comma-separated list: the client tries the models in order, skips any that is retired (404) or rate-limited (429), and remembers the one that worked, so later questions go to it first. With no `LLM_MODEL`, it tries Llama 3.3 70B, DeepSeek V3, Qwen 2.5 Coder 32B, Mistral Small 3.1 and Gemma 3 27B, in that order. If all of them have been retired, pick current ones at <https://openrouter.ai/models?q=free>.
+**Using OpenRouter's free models.** OpenRouter adds and retires `:free` models often, and each one has its own small rate limit. So `LLM_MODEL` takes a comma-separated list: the client tries the models in order, skips any that is retired (404) or rate-limited (429), and remembers the one that worked, so later questions go to it first. With no `LLM_MODEL`, it tries `openrouter/free` (OpenRouter's router, which picks any free model that is up), then Nemotron 3 Ultra, Gemma 4 31B and Gemma 4 26B. This list was checked live in December 2026, when `openrouter/free` and Nemotron 3 Ultra both answered the test questions correctly. If these have been retired, pick current ones at <https://openrouter.ai/models?q=free>.
 
 ```powershell
 $env:OPENROUTER_API_KEY = "sk-or-..."
-$env:LLM_MODEL = "meta-llama/llama-3.3-70b-instruct:free,qwen/qwen-2.5-coder-32b-instruct:free"   # optional
+$env:LLM_MODEL = "openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free"   # optional
 ```
 
 ```powershell
