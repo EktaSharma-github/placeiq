@@ -14,12 +14,20 @@
 --  "random" data identical on every run, so query outputs on the slides
 --  stay reproducible.
 --
---  Story as of 28 Oct 2026:
---    Summer placements 2026-27 (Aug 2026)       complete
---    Final placements, jobs 11-20 (18-27 Oct)   interviews done, offers out
---    Final placements, jobs 21-24 (1-4 Dec)     shortlisted, round 1 scheduled
---    Final placements, job 25                   just posted, applications open
---    Lateral placements 2026-27                 no jobs yet
+--  The story is written as of 28 Oct 2026 ("story day"):
+--    Summer placements, jobs 1-10 (Aug)           complete
+--    Final placements, jobs 11-20 (18-27 Oct)     interviews done, offers out
+--    Final placements, jobs 21-22 (1-2 Dec)       shortlisted, round 1 scheduled
+--    Final placements, jobs 23-24                 applications open until 4 and 7 Nov
+--    Final placements, job 25                     just posted, no applicants yet
+--    Final placements, jobs 26-39 (Part E)        newly posted, deadlines 10 Nov - 16 Dec
+--    Lateral placements, jobs 40-46 (Part E)      newly posted, deadlines 10-22 Dec
+--
+--  DATES MOVE WITH THE BUILD DAY. Every date below goes through pg_temp.d()
+--  (timestamps) or pg_temp.dd() (dates), which shift it so that story day
+--  falls on the day the database is built. Whenever you rebuild, about half
+--  the jobs are closed with a full recruitment history and the rest are open
+--  with deadlines 1-8 weeks ahead, so students can still apply in the app.
 -- =====================================================================
 
 SET search_path TO placeiq, public;
@@ -27,6 +35,11 @@ SET search_path TO placeiq, public;
 BEGIN;
 
 SELECT setseed(0.2026);
+
+CREATE FUNCTION pg_temp.dd(x date) RETURNS date LANGUAGE sql STABLE
+    AS $$ SELECT x + (current_date - DATE '2026-10-28') $$;
+CREATE FUNCTION pg_temp.d(x timestamptz) RETURNS timestamptz LANGUAGE sql STABLE
+    AS $$ SELECT x + (current_date - DATE '2026-10-28') * INTERVAL '1 day' $$;
 
 
 -- =====================================================================
@@ -38,10 +51,12 @@ INSERT INTO program (program_id, program_code, program_name, duration_months) VA
     (2, 'PGP',   'Post Graduate Programme in Management',        24),
     (3, 'PGPEX', 'Post Graduate Programme for Executives',       12);
 
-INSERT INTO placement_cycle (cycle_id, cycle_name, cycle_type, academic_year, start_date, end_date) VALUES
-    (1, 'Summer Placements 2026-27',  'SUMMER',  '2026-27', '2026-07-01', '2026-09-30'),
-    (2, 'Final Placements 2026-27',   'FINAL',   '2026-27', '2026-10-01', '2027-01-31'),
-    (3, 'Lateral Placements 2026-27', 'LATERAL', '2026-27', '2027-01-15', '2027-03-31');
+INSERT INTO placement_cycle (cycle_id, cycle_name, cycle_type, academic_year, start_date, end_date)
+SELECT id, name, ctype, ay, pg_temp.dd(s), pg_temp.dd(e) FROM (VALUES
+    (1, 'Summer Placements 2026-27',  'SUMMER',  '2026-27', DATE '2026-07-01', DATE '2026-09-30'),
+    (2, 'Final Placements 2026-27',   'FINAL',   '2026-27', DATE '2026-10-01', DATE '2027-01-31'),
+    (3, 'Lateral Placements 2026-27', 'LATERAL', '2026-27', DATE '2026-11-15', DATE '2027-03-31')
+) AS v (id, name, ctype, ay, s, e);
 
 INSERT INTO skill (skill_id, skill_name) VALUES
     (1, 'Python'), (2, 'SQL'), (3, 'R'), (4, 'Excel'), (5, 'Tableau'), (6, 'Machine Learning'),
@@ -139,7 +154,8 @@ INSERT INTO sponsorship (sponsor_id, cycle_id, purpose, amount_inr) VALUES
 -- Jobs 1-10: summer internships. Jobs 11-25: final full-time roles.
 -- Each job_role row is followed by its subtype row in the same transaction;
 -- the deferred trigger T4 checks at COMMIT that none was missed.
-INSERT INTO job_role (job_id, company_id, cycle_id, posted_by, title, role_type, location, openings, application_deadline) VALUES
+INSERT INTO job_role (job_id, company_id, cycle_id, posted_by, title, role_type, location, openings, application_deadline)
+SELECT id, co, cy, rec, title, rt, loc, n, pg_temp.d(dl::timestamptz) FROM (VALUES
     ( 1,  1, 1,  1, 'Summer Associate',                  'INTERNSHIP', 'Mumbai',    4, '2026-07-20 23:59+05:30'),
     ( 2,  2, 1,  3, 'Strategy Intern',                   'INTERNSHIP', 'Gurugram',  3, '2026-07-20 23:59+05:30'),
     ( 3,  3, 1,  4, 'Investment Banking Summer Analyst', 'INTERNSHIP', 'Mumbai',    3, '2026-07-20 23:59+05:30'),
@@ -162,9 +178,10 @@ INSERT INTO job_role (job_id, company_id, cycle_id, posted_by, title, role_type,
     (20, 10, 2, 13, 'Brand Manager',                     'FULLTIME',   'Kolkata',   4, '2026-10-15 23:59+05:30'),
     (21, 11, 2, 14, 'Sales & Marketing Manager',         'FULLTIME',   'Mumbai',    4, '2026-10-15 23:59+05:30'),
     (22, 12, 2, 16, 'Category Manager',                  'FULLTIME',   'Bengaluru', 5, '2026-10-15 23:59+05:30'),
-    (23, 13, 2, 17, 'Growth Analytics Manager',          'FULLTIME',   'Gurugram',  4, '2026-10-15 23:59+05:30'),
-    (24, 15, 2, 19, 'Strategy & Operations Manager',     'FULLTIME',   'Pune',      3, '2026-10-15 23:59+05:30'),
-    (25, 16, 2, 20, 'Supply Chain Analytics Lead',       'FULLTIME',   'Chennai',   2, '2026-12-20 23:59+05:30');
+    (23, 13, 2, 17, 'Growth Analytics Manager',          'FULLTIME',   'Gurugram',  4, '2026-11-04 23:59+05:30'),
+    (24, 15, 2, 19, 'Strategy & Operations Manager',     'FULLTIME',   'Pune',      3, '2026-11-07 23:59+05:30'),
+    (25, 16, 2, 20, 'Supply Chain Analytics Lead',       'FULLTIME',   'Chennai',   2, '2026-12-20 23:59+05:30')
+) AS v (id, co, cy, rec, title, rt, loc, n, dl);
 
 INSERT INTO internship_role (job_id, stipend_monthly, duration_weeks, ppo_possible) VALUES
     ( 1, 175000,  8, TRUE),  ( 2, 160000,  8, TRUE),  ( 3, 200000, 10, TRUE),
@@ -282,16 +299,18 @@ SELECT 100 + g,
        g IN (23, 97, 171)                                  -- three students opted out
 FROM generate_series(1, 180) AS g;
 
-UPDATE person SET created_at = '2026-06-01 10:00+05:30';
+UPDATE person SET created_at = pg_temp.d('2026-06-01 10:00+05:30');
 
 -- Overlapping specialisation: students 101, 102, 161, 162 are also on the
 -- committee; person 31 (faculty) is a committee member but not a student.
-INSERT INTO committee_member (person_id, cc_role, term_start, term_end) VALUES
-    (101, 'COORDINATOR', '2026-04-01', '2027-03-31'),
-    (102, 'MEMBER',      '2026-04-01', '2027-03-31'),
-    (161, 'SECRETARY',   '2026-04-01', '2027-03-31'),
-    (162, 'MEMBER',      '2026-04-01', '2027-03-31'),
-    ( 31, 'COORDINATOR', '2025-07-01', '2027-06-30');
+INSERT INTO committee_member (person_id, cc_role, term_start, term_end)
+SELECT id, r, pg_temp.dd(s), pg_temp.dd(e) FROM (VALUES
+    (101, 'COORDINATOR', DATE '2026-04-01', DATE '2027-03-31'),
+    (102, 'MEMBER',      DATE '2026-04-01', DATE '2027-03-31'),
+    (161, 'SECRETARY',   DATE '2026-04-01', DATE '2027-03-31'),
+    (162, 'MEMBER',      DATE '2026-04-01', DATE '2027-03-31'),
+    ( 31, 'COORDINATOR', DATE '2025-07-01', DATE '2027-06-30')
+) AS v (id, r, s, e);
 
 -- Skills: each program has "affinity" skills that its students are much
 -- more likely to have, and at a higher level.
@@ -311,8 +330,9 @@ WHERE random() < CASE WHEN a.affinity THEN 0.80 ELSE 0.30 END;
 -- =====================================================================
 -- PART C. APPLICATIONS
 --     Each eligible (student, job) pair applies with probability 0.45,
---     within the 10 days before the deadline. Job 25 is left empty for the
---     live demo. Every row passes through trigger T1.
+--     within the 10 days before the deadline (for jobs 23-24, whose
+--     deadline is still ahead, the 10 days before 17 Oct). Job 25 is left empty for
+--     the live demo. Every row passes through trigger T1.
 -- =====================================================================
 
 INSERT INTO application (student_id, job_id, applied_at, status, status_updated_at)
@@ -321,7 +341,8 @@ FROM student s
 JOIN eligibility e ON e.program_id = s.program_id
 JOIN job_role    j ON j.job_id     = e.job_id
 CROSS JOIN LATERAL (
-    SELECT j.application_deadline - (0.1 + random() * 10) * INTERVAL '1 day' AS ts
+    SELECT LEAST(j.application_deadline, pg_temp.d('2026-10-17 18:00+05:30'))
+           - (0.1 + random() * 10) * INTERVAL '1 day' AS ts
 ) AS t
 WHERE j.job_id <> 25
   AND NOT s.opted_out
@@ -335,19 +356,24 @@ WHERE j.job_id <> 25
 -- =====================================================================
 
 -- Interview day per job: summer 3-12 Aug, final 18-27 Oct (done),
--- final 1-4 Dec (scheduled). Job 25 is still open.
+-- final 1-2 Dec (scheduled). Jobs 23-24 are still taking applications;
+-- job 25 has none yet.
 CREATE TEMP TABLE job_schedule ON COMMIT DROP AS
 SELECT job_id,
-       CASE WHEN job_id <= 10 THEN DATE '2026-08-03' + (job_id - 1)
-            WHEN job_id <= 20 THEN DATE '2026-10-18' + (job_id - 11)
-            ELSE                   DATE '2026-12-01' + (job_id - 21) END AS interview_day,
+       pg_temp.dd(CASE WHEN job_id <= 10 THEN DATE '2026-08-03' + (job_id - 1)
+                       WHEN job_id <= 20 THEN DATE '2026-10-18' + (job_id - 11)
+                       ELSE                   DATE '2026-12-01' + (job_id - 21) END) AS interview_day,
        CASE WHEN job_id <= 20 THEN 'DONE'
-            WHEN job_id <= 24 THEN 'SCHEDULED'
-            ELSE                   'OPEN' END                            AS phase
+            WHEN job_id <= 22 THEN 'SCHEDULED'
+            WHEN job_id <= 24 THEN 'APPLYING'
+            ELSE                   'OPEN' END                                         AS phase
 FROM job_role;
 
 -- D1. Shortlisting, released 2 days after each deadline.
 --     P(shortlist) rises with CGPA: 0.25 at 6.0, about 0.72 at 9.8.
+--     Jobs 23-24 (APPLYING) are shortlisted here too and reopened in D3:
+--     skipping them would change the rows' sizes, the order later scans see
+--     them in, and so every random draw for jobs 1-20.
 UPDATE application a
    SET status            = CASE WHEN random() < 0.25 + (s.cgpa - 6) / 8 THEN 'SHORTLISTED' ELSE 'REJECTED' END,
        status_updated_at = j.application_deadline + INTERVAL '2 days'
@@ -377,6 +403,7 @@ BEGIN
         WHERE js.phase <> 'OPEN'
         ORDER BY js.interview_day
     LOOP
+        CONTINUE WHEN j.phase = 'APPLYING';          -- deadline still ahead
         v_day0 := (j.interview_day + TIME '09:00') AT TIME ZONE 'Asia/Kolkata';
 
         -- Future jobs: book round 1 for the shortlisted students and stop.
@@ -431,7 +458,7 @@ BEGIN
         v_offer_at := v_day0 + INTERVAL '11 hours';
         v_quick    := (j.cycle_id = 1 OR j.job_id <= 14);
         v_deadline := CASE WHEN v_quick THEN v_offer_at + INTERVAL '3 days'
-                           ELSE TIMESTAMPTZ '2026-12-31 23:59+05:30' END;
+                           ELSE pg_temp.d('2026-12-31 23:59+05:30') END;
 
         INSERT INTO offer (student_id, job_id, offered_at, response_deadline)
         SELECT t.student_id, j.job_id, v_offer_at, v_deadline
@@ -477,6 +504,110 @@ BEGIN
         END LOOP;
     END LOOP;
 END $$;
+
+-- D3. Jobs 23-24 are still taking applications: undo D1's shortlist.
+--     Students placed since they applied are withdrawn, exactly as the
+--     one-offer trigger T3 does; everyone else is back to APPLIED.
+WITH placed AS (
+    SELECT o.student_id, o.offer_id, o.job_id, o.responded_at
+    FROM offer o JOIN job_role j ON j.job_id = o.job_id
+    WHERE j.cycle_id = 2 AND o.status = 'ACCEPTED'
+),
+withdrawn AS (
+    UPDATE application a
+       SET status = 'WITHDRAWN', status_updated_at = GREATEST(p.responded_at, a.applied_at)
+      FROM job_schedule js, placed p
+     WHERE js.job_id = a.job_id AND js.phase = 'APPLYING'
+       AND p.student_id = a.student_id
+       AND a.status IN ('SHORTLISTED', 'REJECTED')
+    RETURNING a.student_id, a.job_id, a.status_updated_at, p.offer_id, p.job_id AS offer_job
+)
+INSERT INTO placement_log (student_id, job_id, action, details, logged_at)
+SELECT student_id, job_id, 'AUTO_WITHDRAWN',
+       format('Application withdrawn automatically: offer %s (job %s) was accepted', offer_id, offer_job),
+       status_updated_at
+FROM withdrawn;
+
+UPDATE application a
+   SET status = 'APPLIED', status_updated_at = a.applied_at
+  FROM job_schedule js
+ WHERE js.job_id = a.job_id AND js.phase = 'APPLYING'
+   AND a.status IN ('SHORTLISTED', 'REJECTED');
+
+
+-- =====================================================================
+-- PART E. NEWLY POSTED JOBS (no applicants yet)
+--     14 more final-placement roles and the first 7 lateral roles, with
+--     deadlines 2-8 weeks after story day, so the app always has open jobs
+--     to apply to. Added after Part D, so they change no earlier result.
+-- =====================================================================
+
+INSERT INTO job_role (job_id, company_id, cycle_id, posted_by, title, role_type, location, openings, application_deadline)
+SELECT id, co, cy, rec, title, 'FULLTIME', loc, n, pg_temp.d(dl::timestamptz) FROM (VALUES
+    (26,  1, 2,  1, 'Business Analyst',                   'Mumbai',    4, '2026-11-10 23:59+05:30'),
+    (27,  2, 2,  3, 'Associate, Digital Strategy',        'Gurugram',  3, '2026-11-12 23:59+05:30'),
+    (28,  3, 2,  4, 'Equity Research Associate',          'Mumbai',    2, '2026-11-14 23:59+05:30'),
+    (29,  4, 2,  6, 'Retail Banking Product Manager',     'Mumbai',    3, '2026-11-16 23:59+05:30'),
+    (30,  5, 2,  7, 'Claims Analytics Manager',           'Pune',      2, '2026-11-18 23:59+05:30'),
+    (31,  6, 2,  9, 'Associate Product Manager',          'Bengaluru', 4, '2026-11-20 23:59+05:30'),
+    (32,  7, 2, 10, 'Pre-sales Consultant',               'Hyderabad', 3, '2026-11-24 23:59+05:30'),
+    (33,  8, 2, 11, 'Analytics Consultant',               'Bengaluru', 4, '2026-11-26 23:59+05:30'),
+    (34,  9, 2, 12, 'Marketing Analytics Manager',        'Kolkata',   3, '2026-11-30 23:59+05:30'),
+    (35, 11, 2, 14, 'Area Sales Manager',                 'Mumbai',    5, '2026-12-02 23:59+05:30'),
+    (36, 12, 2, 15, 'Supply Chain Manager',               'Bengaluru', 3, '2026-12-05 23:59+05:30'),
+    (37, 13, 2, 17, 'Product Analyst',                    'Gurugram',  4, '2026-12-08 23:59+05:30'),
+    (38, 14, 2, 18, 'Operations Excellence Manager',      'Chennai',   3, '2026-12-12 23:59+05:30'),
+    (39, 15, 2, 19, 'Business Finance Manager',           'Pune',      2, '2026-12-16 23:59+05:30'),
+    (40,  1, 3,  2, 'Engagement Manager',                 'Mumbai',    2, '2026-12-10 23:59+05:30'),
+    (41,  3, 3,  5, 'Vice President, Credit',             'Mumbai',    1, '2026-12-12 23:59+05:30'),
+    (42,  6, 3,  8, 'Senior Product Manager',             'Bengaluru', 2, '2026-12-14 23:59+05:30'),
+    (43,  8, 3, 11, 'Lead Data Scientist',                'Bengaluru', 2, '2026-12-16 23:59+05:30'),
+    (44, 10, 3, 13, 'Senior Brand Manager',               'Kolkata',   1, '2026-12-18 23:59+05:30'),
+    (45, 12, 3, 16, 'Category Lead',                      'Bengaluru', 2, '2026-12-20 23:59+05:30'),
+    (46, 16, 3, 20, 'Logistics Strategy Lead',            'Chennai',   1, '2026-12-22 23:59+05:30')
+) AS v (id, co, cy, rec, title, loc, n, dl);
+
+INSERT INTO fulltime_role (job_id, ctc_lpa, fixed_lpa, joining_bonus) VALUES
+    (26, 24.00, 19.00, 150000), (27, 27.50, 21.00, 200000), (28, 26.00, 20.00, 200000),
+    (29, 20.50, 17.00,  50000), (30, 18.00, 15.00,      0), (31, 28.00, 22.00, 150000),
+    (32, 22.50, 18.00,  50000), (33, 24.00, 19.00, 100000), (34, 19.00, 16.00,      0),
+    (35, 17.50, 14.50,      0), (36, 21.00, 17.00,  50000), (37, 20.00, 16.50,  50000),
+    (38, 18.50, 15.00,      0), (39, 21.50, 17.50,  50000), (40, 42.00, 32.00, 400000),
+    (41, 45.00, 34.00, 500000), (42, 40.00, 31.00, 300000), (43, 38.00, 30.00, 250000),
+    (44, 33.00, 26.00, 200000), (45, 34.00, 27.00, 200000), (46, 30.00, 24.00, 150000);
+
+-- Final roles are open to all three programs; lateral roles to the
+-- experienced batches (PGP and the executive PGPEX).
+INSERT INTO eligibility (job_id, program_id, min_cgpa, max_backlogs)
+SELECT j.job_id, p.program_id,
+       CASE WHEN c.sector = 'CONSULTING' THEN 7.5 WHEN c.sector = 'BFSI' THEN 7.0 ELSE 6.5 END,
+       CASE WHEN j.cycle_id = 3 THEN 0 ELSE 1 END
+FROM job_role j
+JOIN company c ON c.company_id = j.company_id
+JOIN program p ON j.cycle_id = 2 OR p.program_code IN ('PGP', 'PGPEX')
+WHERE j.job_id >= 26;
+
+INSERT INTO job_required_skill (job_id, skill_id, min_proficiency) VALUES
+    (26, 4, 3), (26, 2, 2), (27, 9, 3), (27, 10, 3), (28, 8, 4), (28, 4, 3),
+    (29, 11, 3), (29, 7, 2), (30, 7, 3), (30, 2, 2), (31, 11, 3), (31, 2, 2),
+    (32, 10, 3), (32, 12, 2), (33, 1, 3), (33, 2, 3), (34, 5, 3), (34, 7, 2),
+    (35, 10, 3), (36, 4, 3), (36, 2, 2), (37, 2, 3), (37, 5, 2), (38, 4, 3),
+    (39, 8, 3), (39, 4, 3), (40, 9, 4), (40, 10, 4), (41, 8, 4), (41, 7, 3),
+    (42, 11, 4), (42, 2, 3), (43, 1, 4), (43, 6, 4), (44, 10, 4), (44, 4, 3),
+    (45, 4, 4), (45, 2, 3), (46, 4, 3), (46, 2, 3);
+
+INSERT INTO interview_round (job_id, round_no, round_type, is_elimination)
+SELECT j.job_id, t.round_no, t.round_type, t.is_elimination
+FROM job_role j
+JOIN company c ON c.company_id = j.company_id
+JOIN (VALUES ('CONS', 1, 'CASE',      TRUE), ('CONS', 2, 'CASE',      TRUE), ('CONS', 3, 'HR', FALSE),
+             ('TECH', 1, 'APTITUDE',  TRUE), ('TECH', 2, 'TECHNICAL', TRUE), ('TECH', 3, 'HR', FALSE),
+             ('GEN',  1, 'GD',        TRUE), ('GEN',  2, 'HR',        FALSE)
+     ) AS t (template, round_no, round_type, is_elimination)
+  ON t.template = CASE WHEN c.sector = 'CONSULTING'                       THEN 'CONS'
+                       WHEN c.sector IN ('BFSI', 'TECHNOLOGY', 'ANALYTICS') THEN 'TECH'
+                       ELSE 'GEN' END
+WHERE j.job_id >= 26;
 
 
 -- =====================================================================

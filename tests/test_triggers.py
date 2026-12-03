@@ -82,17 +82,19 @@ def test_offer_marks_application_offered(db):
 def test_accept_cascade(db):
     """TC-TRG-10 | BR-12 | Accepting an offer declines other offers, withdraws open applications, frees interview slots and logs it
     Scenario: PGP62-084 holds a pending offer for job 19, gets a second offer for
-    job 21, and is shortlisted with a scheduled interview for job 22."""
+    job 21, is shortlisted with a scheduled interview for job 22, and has an open
+    application to job 23."""
     sid, offer = _pgp084(db)
     db.execute("INSERT INTO offer (student_id, job_id, response_deadline) VALUES (%s, 21, now() + interval '7 days')", (sid,))
     db.execute("CALL sp_accept_offer(%s)", (offer,))
     offers = {r["job_id"]: r["status"] for r in db.execute("SELECT job_id, status FROM offer WHERE student_id = %s", (sid,))}
     assert offers == {19: "ACCEPTED", 21: "DECLINED"}
-    assert scalar(db, "SELECT status FROM application WHERE student_id = %s AND job_id = 22", (sid,)) == "WITHDRAWN"
+    for job in (22, 23):
+        assert scalar(db, "SELECT status FROM application WHERE student_id = %s AND job_id = %s", (sid, job)) == "WITHDRAWN"
     assert scalar(db, "SELECT count(*) FROM interview WHERE student_id = %s AND result = 'SCHEDULED'", (sid,)) == 0
     actions = sorted(r["action"] for r in db.execute(
         "SELECT action FROM placement_log WHERE student_id = %s AND logged_at = now()", (sid,)))
-    assert actions == ["AUTO_DECLINED", "AUTO_WITHDRAWN", "OFFER_ACCEPTED"]
+    assert actions == ["AUTO_DECLINED", "AUTO_WITHDRAWN", "AUTO_WITHDRAWN", "OFFER_ACCEPTED"]
 
 
 def test_view_reflects_acceptance(db):

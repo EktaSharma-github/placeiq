@@ -7,8 +7,8 @@ def test_seed_volumes(db):
     """TC-DAT-01 | Data | The seed produces the documented volumes (reproducible with setseed)"""
     counts = {t: scalar(db, f"SELECT count(*) FROM {t}") for t in
               ("program", "company", "job_role", "student", "application", "interview", "offer")}
-    assert counts == {"program": 3, "company": 16, "job_role": 25, "student": 180,
-                      "application": 1184, "interview": 1057, "offer": 96}
+    assert counts == {"program": 3, "company": 16, "job_role": 46, "student": 180,
+                      "application": 1184, "interview": 1014, "offer": 96}
 
 
 def test_seed_is_deterministic(reset_after):

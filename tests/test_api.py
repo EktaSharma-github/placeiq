@@ -35,8 +35,8 @@ def test_unknown_student_404():
 
 
 def test_job_endpoints():
-    """TC-API-05 | API | Jobs list has 25 jobs; job 19's funnel shows 70 applicants"""
-    assert len(client.get("/api/jobs").json()) == 25
+    """TC-API-05 | API | Jobs list has 46 jobs; job 19's funnel shows 70 applicants"""
+    assert len(client.get("/api/jobs").json()) == 46
     assert client.get("/api/jobs/19").json()["funnel"]["applied"] == 70
 
 

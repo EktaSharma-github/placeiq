@@ -176,9 +176,16 @@ ORDER BY program_code, rank_in_program, roll_no;
 --   SUM() OVER (PARTITION BY ... ORDER BY ...).
 -- =====================================================================
 
-WITH calendar AS (
+WITH calendar AS (                      -- the days on which final-placement offers were accepted
     SELECT d::date AS day
-    FROM generate_series(DATE '2026-10-18', DATE '2026-10-28', INTERVAL '1 day') AS d
+    FROM generate_series(
+             (SELECT min((o.responded_at AT TIME ZONE 'Asia/Kolkata')::date) - 1
+                FROM offer o JOIN job_role j ON j.job_id = o.job_id
+               WHERE j.cycle_id = 2 AND o.status = 'ACCEPTED'),
+             (SELECT max((o.responded_at AT TIME ZONE 'Asia/Kolkata')::date)
+                FROM offer o JOIN job_role j ON j.job_id = o.job_id
+               WHERE j.cycle_id = 2 AND o.status = 'ACCEPTED'),
+             INTERVAL '1 day') AS d
 ),
 batch AS (
     SELECT pr.program_id, pr.program_code,

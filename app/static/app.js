@@ -455,7 +455,7 @@ async function renderStudent(roll) {
 async function renderJobs() {
   if (!state.cycles) state.cycles = await api('/api/cycles');
   const rows = await api(`/api/jobs${state.jobsCycle ? `?cycle_id=${state.jobsCycle}` : ''}`);
-  const seg = [{ cycle_id: '', cycle_name: 'All' }, ...state.cycles.filter(c => c.cycle_type !== 'LATERAL')]
+  const seg = [{ cycle_id: '', cycle_name: 'All' }, ...state.cycles]
     .map(c => `<button class="${String(state.jobsCycle) === String(c.cycle_id) ? 'on' : ''}" data-action="jobs-cycle" data-cycle="${c.cycle_id}">${esc(c.cycle_name.replace(' Placements', ''))}</button>`).join('');
 
   view.innerHTML = `

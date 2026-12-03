@@ -316,7 +316,7 @@ The **constant discriminator columns** (`internship_role.role_type = 'INTERNSHIP
 | [run_all.ps1](run_all.ps1) | Rebuilds everything: `.\run_all.ps1` (default password `postgres`) | — |
 | [02_ddl.sql](02_ddl.sql) | 22 tables, all declarative constraints, FK indexes | M2, M3 |
 | [03_logic.sql](03_logic.sql) | 2 views, 4 trigger groups, 3 stored routines | M4 |
-| [04_data.sql](04_data.sql) | Mock data: 16 companies, 180 students, about 1,200 applications, about 1,050 interviews, 96 offers. Loaded *through* the triggers in one transaction, with a fixed seed | M3 |
+| [04_data.sql](04_data.sql) | Mock data: 16 companies, 46 jobs (22 closed, 24 open), 180 students, about 1,200 applications, about 1,000 interviews, 96 offers. Loaded *through* the triggers in one transaction, with a fixed seed; dates are shifted to the build day | M3 |
 | [05_queries.sql](05_queries.sql) | The 5 advanced queries, each with business question, concepts and relational algebra | M3 |
 | [06_demo.sql](06_demo.sql) | Live demo: 7 constraint violations, the eligibility trigger, the one-offer cascade, index EXPLAIN ANALYZE, SQL injection. Ends in `ROLLBACK`, so it can be rehearsed endlessly | M3, M4 |
 

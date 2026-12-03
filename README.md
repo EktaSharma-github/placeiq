@@ -237,7 +237,9 @@ export OPENROUTER_API_KEY='sk-or-...'     # optional
 | Ask PlaceIQ says the AI model could not be reached | Free models are sometimes busy: ask again. Check the key, or remove it to use offline mode |
 | Answers take 20–50 seconds | Normal for free models. Repeated questions come from the cache instantly, so ask your demo questions once beforehand |
 
-The mock data uses a fixed seed, so every run produces the same dataset: 16 fictional companies, 180 students, about 1,200 applications, about 1,050 interviews and 96 offers. It is loaded **through** the triggers in a single transaction, so every row has passed every rule.
+The mock data uses a fixed seed, so every run produces the same dataset: 16 fictional companies, 46 jobs, 180 students, about 1,200 applications, about 1,000 interviews and 96 offers. It is loaded **through** the triggers in a single transaction, so every row has passed every rule.
+
+Dates follow the day you build the database: about half the jobs (summer and the first final-placement rounds) are closed, with interviews and offers already made, and the other 24 are open, with deadlines one to eight weeks ahead. So students can always apply in the app, whenever you rebuild. Rebuild again later and the dates move forward with it.
 
 ## Repository layout
 
