@@ -11,6 +11,7 @@ Outputs to deliverables/diagrams/:
   normalization.svg/png   UNF -> 1NF -> 2NF -> 3NF -> BCNF
   architecture.svg/png    System architecture
   trigger_flow.svg/png    sp_accept_offer + one-offer trigger cascade
+  ask_pipeline.svg/png    Ask PlaceIQ: text-to-SQL pipeline, seven security layers, AI fallback
 """
 
 import html
@@ -29,7 +30,7 @@ INDIGO, INDIGO_SOFT = "#4f46e5", "#eef0ff"
 AMBER, AMBER_SOFT = "#c2410c", "#fff4e6"
 SLATE, INK, MUTED = "#94a3b8", "#0f172a", "#64748b"
 GREEN, GREEN_SOFT = "#0f766e", "#e6f6f3"
-FONT = "Segoe UI, Arial, sans-serif"
+FONT = "Segoe UI, Arial, Liberation Sans, sans-serif"
 
 
 def esc(t):
@@ -431,27 +432,31 @@ def normalization():
 def architecture():
     s = Svg(1500, 760, "System architecture")
     s.box(40, 70, 1420, 130, "#f8fafc", "#cbd5e1", label="PRESENTATION: browser single-page app (HTML, CSS, vanilla JS)", label_color="#334155")
-    for i, t in enumerate(["Dashboard", "Students", "Jobs", "SQL analytics", "Injection lab", "Audit log"]):
-        x = 70 + i * 228
-        s.box(x, 110, 205, 64, "#ffffff", INDIGO, rx=10, back=False)
-        s.text(x + 102, 142, t, size=14, weight=600, color="#1e1b4b")
+    for i, t in enumerate(["Dashboard", "Students", "Jobs", "SQL analytics", "Ask PlaceIQ (AI)", "Injection lab", "Audit log"]):
+        x = 70 + i * 196
+        s.box(x, 110, 178, 64, "#ffffff", INDIGO, rx=10, back=False)
+        s.text(x + 89, 142, t, size=14, weight=600, color="#1e1b4b")
     s.line([(750, 200), (750, 245)], color=MUTED, width=2, arrow=True)
     s.text(765, 222, "JSON over HTTP (fetch)", size=12, anchor="start", color=MUTED)
 
     s.box(40, 250, 1420, 140, "#f8fafc", "#cbd5e1", label="APPLICATION: FastAPI REST API (app/main.py), bound to 127.0.0.1", label_color="#334155")
     for i, (t, sub) in enumerate([("REST endpoints", "/api/students, /jobs, /offers ..."), ("Parameterised SQL", "psycopg 3, %s placeholders"),
-                                  ("Error translator", "SQLSTATE + raising trigger"), ("Swagger docs", "/docs")]):
+                                  ("Error translator", "SQLSTATE + raising trigger"),
+                                  ("nl2sql (Ask PlaceIQ)", "guard, RAG, validator, sandbox")]):
         x = 70 + i * 345
         s.box(x, 290, 320, 78, "#ffffff", AMBER, rx=10, back=False)
         s.text(x + 160, 318, t, size=14, weight=700, color="#7c2d12")
         s.text(x + 160, 344, sub, size=12, color=MUTED)
+    s.line([(1390, 290), (1390, 230), (1460, 230)], color=MUTED, width=1.6, dashed=True)
+    s.text(1455, 218, "free AI APIs (Groq, Gemini ...)", size=11.5, anchor="end", color=MUTED)
     s.line([(750, 390), (750, 435)], color=MUTED, width=2, arrow=True)
     s.text(765, 412, "SQL: SELECT, CALL, fn_apply_for_job(...)", size=12, anchor="start", color=MUTED)
 
     s.box(40, 440, 1420, 290, "#f0fdfa", GREEN, label="DATA: PostgreSQL 18, database placeiq, schema placeiq", label_color=GREEN)
     items = [("22 tables", "BCNF, PK / FK / CHECK / EXCLUDE"), ("2 views", "v_job_details, v_placement_status"),
              ("9 triggers", "eligibility, one-offer policy, totality"), ("3 routines", "fn_apply_for_job, sp_accept_offer, sp_expire_stale_offers"),
-             ("Indexes", "FK indexes, partial index on accepted offers"), ("Role placeiq_readonly", "least privilege for the injection lab")]
+             ("Indexes", "FK indexes, partial index on accepted offers"),
+             ("Roles placeiq_readonly, placeiq_analyst", "least privilege: injection lab, AI-written SQL")]
     for i, (t, sub) in enumerate(items):
         x = 70 + (i % 3) * 460
         y = 480 + (i // 3) * 120
@@ -511,6 +516,75 @@ def trigger_flow():
 
 
 # =====================================================================
+# Ask PlaceIQ: text-to-SQL pipeline
+# =====================================================================
+
+def ask_pipeline():
+    s = Svg(1500, 860, "Ask PlaceIQ: from a question to a safe answer")
+    RED, RED_SOFT = "#b91c1c", "#fef2f2"
+    stages = [  # (title, detail, layer no. or None, colour)
+        ("Question", "plain English, from an executive", None, "slate"),
+        ("Input guard", "prompt injection, write intent, personal data", 1, "red"),
+        ("Retrieve context (RAG)", "BM25 over schema docs, glossary, 26 verified examples", None, "indigo"),
+        ("AI model writes SQL", "fenced prompt; reply is one SELECT, as JSON", 2, "red"),
+        ("AST validator (sqlglot)", "one SELECT; allow-listed tables, columns, functions", 3, "red"),
+        ("Sandboxed run", "role placeiq_analyst; READ ONLY, 3 s, 500 rows, ROLLBACK", "4-5", "red"),
+        ("Answer", "summary, chart, SQL, relational algebra, plan, trace", 7, "green"),
+    ]
+    col = {"slate": ("#f8fafc", "#94a3b8"), "red": (RED_SOFT, RED), "indigo": (INDIGO_SOFT, INDIGO), "green": (GREEN_SOFT, GREEN)}
+    x0, w, h = 60, 600, 74
+    for i, (t, d, layer, c) in enumerate(stages):
+        y = 70 + i * 108
+        fill, stroke = col[c]
+        s.box(x0, y, w, h, fill, stroke, rx=12, back=False)
+        s.text(x0 + 30, y + 28, t, size=16, weight=700, anchor="start", color=INK)
+        s.text(x0 + 30, y + 54, d, size=12.5, anchor="start", color=MUTED)
+        if layer is not None:
+            s.shapes.append(f'<rect x="{x0 + w - 96}" y="{y + 20}" width="76" height="34" rx="17" fill="{stroke}"/>')
+            s.text(x0 + w - 58, y + 37, f"layer {layer}", size=12.5, weight=700, color="#ffffff")
+        if i < len(stages) - 1:
+            s.line([(x0 + w / 2, y + h + 2), (x0 + w / 2, y + 106)], color=MUTED, width=2, arrow=True)
+        if c == "red" and i < 6:
+            s.line([(x0 + w, y + h / 2), (x0 + w + 46, y + h / 2)], color="#fca5a5", width=1.6, dashed=True, arrow=True)
+            s.text(x0 + w + 54, y + h / 2, "blocked: reason shown", size=12, anchor="start", color=RED)
+    s.text(x0 + w + 54, 70 + 4 * 108 + h / 2 + 20, "or: the model gets one retry", size=11.5, anchor="start", color=MUTED)
+    s.text(x0 + w + 54, 70 + 4 * 108 + h / 2 + 37, "to fix its SQL", size=11.5, anchor="start", color=MUTED)
+    s.text(x0 + 30, 70 + 7 * 108 - 8, "Layer 6 (rate limit + audit log) wraps every request.", size=12.5, anchor="start", color=MUTED, italic=True)
+
+    # right: AI fallback chain
+    bx, by = 930, 70
+    s.box(bx, by, 520, 470, "#f8fafc", "#cbd5e1", rx=14, back=False)
+    s.text(bx + 26, by + 34, "Free AI, with fallback", size=17, weight=700, anchor="start", color=INK)
+    s.text(bx + 26, by + 60, "Each provider tries its own models in turn;", size=12.5, anchor="start", color=MUTED)
+    s.text(bx + 26, by + 80, "on 429 / 404 / 402 / bad JSON, the next one answers.", size=12.5, anchor="start", color=MUTED)
+    chain = [("Groq", "gpt-oss-120b, gpt-oss-20b, qwen3.8-27b"), ("Google Gemini", "3.5 Flash-Lite, 3 Flash ..."),
+             ("OpenRouter", ":free models via openrouter/free"), ("Ollama", "local, or Ollama Cloud")]
+    for i, (t, d) in enumerate(chain):
+        y = by + 108 + i * 78
+        s.box(bx + 26, y, 468, 60, "#ffffff", INDIGO, rx=10, back=False)
+        s.text(bx + 46, y + 24, f"{i + 1}. {t}", size=14.5, weight=700, anchor="start", color="#1e1b4b")
+        s.text(bx + 46, y + 45, d, size=12, anchor="start", color=MUTED)
+        if i < 3:
+            s.line([(bx + 260, y + 61), (bx + 260, y + 77)], color=MUTED, width=1.6, arrow=True)
+    y = by + 108 + 4 * 78 + 4
+    s.line([(bx + 260, y - 17), (bx + 260, y)], color=MUTED, width=1.6, arrow=True)
+    s.box(bx + 26, y, 468, 44, GREEN_SOFT, GREEN, rx=10, back=False)
+    s.text(bx + 260, y + 23, "all down: offline mode (26 verified queries)", size=13, weight=600, color=GREEN)
+
+    # right bottom: what the model never gets
+    by2 = 575
+    s.box(bx, by2, 520, 255, AMBER_SOFT, AMBER, rx=14, back=False)
+    s.text(bx + 26, by2 + 34, "Both the question and the SQL are untrusted", size=15.5, weight=700, anchor="start", color=AMBER)
+    for i, t in enumerate(["The model never touches the database: it only proposes SQL.",
+                           "No writes: DELETE hidden in a CTE is rejected by the AST check.",
+                           "No email or phone: column-level GRANT leaves them out.",
+                           "No pg_sleep, pg_read_file, set_config: function allow-list.",
+                           "Rows go back to the model only as data, to summarise."]):
+        s.text(bx + 26, by2 + 72 + i * 34, t, size=13, anchor="start", color="#7c2d12")
+    return s.save("ask_pipeline")
+
+
+# =====================================================================
 
 def render(svg_path: Path):
     text = svg_path.read_text(encoding="utf-8")
@@ -519,8 +593,11 @@ def render(svg_path: Path):
     png = svg_path.with_suffix(".png")
     page = svg_path.with_suffix(".html")
     page.write_text(f'<html><body style="margin:0">{text}</body></html>', encoding="utf-8")
+    browser = EDGE if os.path.exists(EDGE) else os.getenv("CHROME", "/opt/pw-browsers/chromium")
+    if os.path.isdir(browser):                         # Playwright's Chromium folder on Linux
+        browser = str(next(Path(browser).glob("chrome-linux*/chrome")))
     profile = OUT / ".edge-profile"
-    subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+    subprocess.run([browser, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                     f"--user-data-dir={profile}", "--force-device-scale-factor=2",
                     f"--window-size={w},{h}", f"--screenshot={png}", page.as_uri()],
                    capture_output=True, timeout=120)
@@ -529,6 +606,11 @@ def render(svg_path: Path):
 
 
 if __name__ == "__main__":
-    for build in (eer_people, eer_pipeline, schema, normalization, architecture, trigger_flow):
+    import sys
+    builds = (eer_people, eer_pipeline, schema, normalization, architecture, trigger_flow, ask_pipeline)
+    only = set(sys.argv[1:])                            # e.g.  diagrams.py architecture ask_pipeline
+    for build in builds:
+        if only and build.__name__ not in only:
+            continue
         path = build()
         print("rendered", render(path).name)

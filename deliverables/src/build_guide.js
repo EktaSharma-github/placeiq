@@ -150,7 +150,7 @@ const children = [
     "**UPDATE offer SET status = 'ACCEPTED'.** This fires the BEFORE trigger trg_offer_accept_guard: deadline not passed, no other accepted offer in this cycle.",
     "**AFTER trigger trg_offer_accept_cascade.** Declines the student's other pending offers, withdraws open applications, deletes their scheduled interviews for other jobs, writes rows to placement_log.",
     "**COMMIT.** The API's connection commits; everything above becomes permanent together. If any step had failed, all of it would roll back.",
-    "**Response.** The API reads the log rows written 'now' and returns them; the browser shows the toast: 1 declined, 1 withdrawn.",
+    "**Response.** The API reads the log rows written 'now' and returns them; the browser shows the toast: 1 declined, 2 withdrawn.",
     "**View.** The profile reloads; v_placement_status now computes PLACED for the final cycle.",
   ]),
   ...figure("diagrams/trigger_flow.png", "The accept flow and why the lock order matters."),

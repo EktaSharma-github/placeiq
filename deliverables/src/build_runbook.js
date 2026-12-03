@@ -6,9 +6,9 @@ const steps = D.demo_steps;
 const say = {
   dashboard: "This is PlaceIQ running live on PostgreSQL. Every number here is computed by SQL views and window functions.",
   students: "Placement status isn't a column; it's derived by a view from the offers table, so it can never be wrong.",
-  profile_before: "Dev Saxena holds a pending offer from DataSutra and is shortlisted for two December interviews.",
+  profile_before: "Dev Saxena holds a pending offer from DataSutra and is shortlisted for two January interviews, with one more application open.",
   second_offer: "Now a recruiter makes a second offer. A trigger moves the application to OFFERED.",
-  accept_cascade: "Dev accepts DataSutra. One transaction: the other offer is declined, the open application withdrawn, the interview slots freed, and everything logged.",
+  accept_cascade: "Dev accepts DataSutra. One transaction: the other offer is declined, both open applications withdrawn, the interview slots freed, and everything logged.",
   placed_rejected: "Now that Dev is placed, the eligibility trigger refuses any further application in this cycle.",
   cgpa_rejected: "A student below the cut-off is refused with the trigger's own message and SQLSTATE.",
   talent_apply: "The talent match is our relational-division query. Tanvi has every required skill, so her application goes through.",
@@ -90,7 +90,7 @@ app\\.venv\\Scripts\\python app\\main.py
   P("Read the 'Say' column naturally; do not read the 'Do' column aloud."),
   table(["#", "Do", "Say", "You should see"], [
     ["1", action.second_offer, say.second_offer, "Green toast 'Offer made'; the row shows Offered / Pending"],
-    ["2", action.accept_cascade, say.accept_cascade, "Toast: '1 application(s) withdrawn, 1 other offer(s) declined'; rows show Declined and Withdrawn; Final Placements card says Placed"],
+    ["2", action.accept_cascade, say.accept_cascade, "Toast: '2 application(s) withdrawn, 1 other offer(s) declined'; rows show Declined and Withdrawn; Final Placements card says Placed"],
     ["3", action.placed_rejected, say.placed_rejected, "Red toast 'Rejected by the database … already accepted an offer in this placement cycle' with SQLSTATE 23514"],
   ], [0.35, 2.4, 2.9, 2.2], { size: 16 }),
   L.spacer(80),   // keeps Word from merging the two adjacent tables

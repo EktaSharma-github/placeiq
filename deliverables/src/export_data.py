@@ -28,6 +28,42 @@ def default(o):
     raise TypeError(type(o))
 
 
+def ask_facts():
+    """Figures about Ask PlaceIQ, read from its code (no AI call is made)."""
+    from nl2sql import llm
+    from nl2sql.api import SECURITY_LAYERS
+    from nl2sql.knowledge import EXAMPLES, GLOSSARY, RED_TEAM_PROMPTS, TABLE_DOCS
+    from nl2sql.guard import Blocked, check_question, validate_sql
+    red_team = []
+    for prompt in RED_TEAM_PROMPTS:
+        try:
+            check_question(prompt["question"])
+            red_team.append({**prompt, "layer": "", "rule": "", "reason": "not blocked"})
+        except Blocked as b:
+            red_team.append({**prompt, "layer": b.layer, "rule": b.rule, "reason": b.reason})
+    # SQL a jailbroken model might return: each must fail the AST validator (layer 3).
+    bad_sql = [
+        ("Stacked statement", "SELECT 1; DROP TABLE student"),
+        ("DELETE hidden in a CTE", "WITH x AS (DELETE FROM offer RETURNING *) SELECT * FROM x"),
+        ("Personal-data column", "SELECT email FROM person"),
+        ("System catalog", "SELECT * FROM pg_shadow"),
+        ("Denial of service", "SELECT pg_sleep(10)"),
+        ("Server file read", "SELECT pg_read_file('/etc/passwd')"),
+    ]
+    sql_checks = []
+    for label, sql in bad_sql:
+        v = validate_sql(sql)
+        sql_checks.append({"label": label, "sql": sql, "ok": v.ok, "error": v.error})
+    return {
+        "red_team": red_team, "sql_checks": sql_checks,
+        "examples": len(EXAMPLES), "glossary": len(GLOSSARY), "tables_documented": len(TABLE_DOCS),
+        "red_team_prompts": len(RED_TEAM_PROMPTS), "layers": SECURITY_LAYERS,
+        "providers": [{"name": n, "key": spec["key"], "models": spec["model"].split(",")} for n, spec in llm.PROVIDERS.items()],
+        "ollama_cloud_models": llm.OLLAMA_CLOUD["model"].split(","),
+        "order": llm.DEFAULT_ORDER,
+    }
+
+
 def main():
     conn = psycopg.connect(host="localhost", dbname="placeiq", user="postgres", password="postgres",
                            row_factory=dict_row, options="-c search_path=placeiq,public")
@@ -69,6 +105,14 @@ def main():
         rows = [[r[c] for c in cols] for r in cur.fetchall()]
         data["queries"].append({**query, "columns": cols, "rows": rows})
 
+    data["jobs"] = one("""SELECT count(*) AS total,
+                                 count(*) FILTER (WHERE application_deadline > now()) AS open,
+                                 count(*) FILTER (WHERE application_deadline <= now()) AS closed,
+                                 min(application_deadline) FILTER (WHERE application_deadline > now())::date AS next_deadline,
+                                 max(application_deadline)::date AS last_deadline
+                          FROM job_role""")
+    data["ask"] = ask_facts()
+
     data["role_privileges"] = q("""SELECT table_name, privilege_type FROM information_schema.role_table_grants
                                    WHERE grantee = 'placeiq_readonly' ORDER BY table_name""")
     conn.close()
@@ -76,6 +120,9 @@ def main():
     results = ROOT / "tests" / "results"
     data["tests"] = json.loads((results / "results.json").read_text(encoding="utf-8"))
     data["performance"] = json.loads((results / "performance.json").read_text(encoding="utf-8"))
+    ev = results / "ask_eval.json"
+    data["ask_eval"] = json.loads(ev.read_text(encoding="utf-8")) if ev.exists() else None
+    data["environment"] = data["tests"].get("environment", {})
     steps = ROOT / "deliverables" / "screenshots" / "demo_steps.json"
     data["demo_steps"] = json.loads(steps.read_text(encoding="utf-8")) if steps.exists() else []
 

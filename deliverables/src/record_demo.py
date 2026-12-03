@@ -51,10 +51,21 @@ def api(method, path):
 
 def main():
     api("POST", "/api/admin/reset")
-    offer_19 = next(a["offer_id"] for a in api("GET", "/api/students/PGP62-084")["applications"] if a["job_id"] == 19)
+    dev = api("GET", "/api/students/PGP62-084")
+    offer_19 = next(a["offer_id"] for a in dev["applications"] if a["job_id"] == 19)
+    # Facts for the captions, read from the data (its dates follow the build day).
+    upcoming = sorted(i["slot_start"] for i in dev["interviews"] if i["result"] == "SCHEDULED")
+    months = sorted({time.strftime("%B", time.strptime(t[:10], "%Y-%m-%d")) for t in upcoming})
+    n_interviews = {1: "one", 2: "two", 3: "three"}.get(len(upcoming), str(len(upcoming)))
+    when = f"{n_interviews} {' and '.join(months)} interview{'s' if len(upcoming) != 1 else ''}"
+    # open applications that the cascade will withdraw (job 21 gets an offer first)
+    n_open = sum(a["status"] in ("APPLIED", "SHORTLISTED") and a["job_id"] != 21 for a in dev["applications"])
+    withdrawn = {1: "the open application", 2: "both open applications"}.get(n_open, f"all {n_open} open applications")
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge", headless=True)
+        import os, platform
+        browser = (p.chromium.launch(channel="msedge", headless=True) if platform.system() == "Windows"
+                   else p.chromium.launch(executable_path=os.getenv("CHROME", "/opt/pw-browsers/chromium"), headless=True))
         context = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1,
                                       record_video_dir=str(VIDEO_TMP), record_video_size={"width": 1440, "height": 900})
         page = context.new_page()
@@ -89,7 +100,7 @@ def main():
 
         # 3. profile before
         go("#/student/PGP62-084")
-        shot("profile_before", "Dev Saxena (PGP62-084): a pending DataSutra offer, and shortlisted for two December interviews", 3.5)
+        shot("profile_before", f"Dev Saxena (PGP62-084): a pending DataSutra offer, and shortlisted for {when}", 3.5)
 
         # 4. recruiter makes a second offer
         go("#/job/21")
@@ -106,7 +117,7 @@ def main():
         time.sleep(2.5)
         page.click(f'button[data-action="accept"][data-offer="{offer_19}"]')
         time.sleep(1.5)
-        shot("accept_cascade", "One transaction: the other offer is auto-DECLINED, the open application WITHDRAWN, interview slots freed", 4)
+        shot("accept_cascade", f"One transaction: the other offer is auto-DECLINED, {withdrawn} WITHDRAWN, interview slots freed", 4)
 
         # 6. placed student tries to apply
         page.select_option("#apply-job", "25")

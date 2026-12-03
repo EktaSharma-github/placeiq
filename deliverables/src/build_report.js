@@ -8,6 +8,14 @@ const Q = Object.fromEntries(D.queries.map((q) => [q.id, q]));
 const fmt = (n) => Number(n).toLocaleString("en-IN");
 const speedup = Math.round(perf.seq_scan_ms / perf.composite_index_ms);
 const shrink = Math.round(perf.full_index_kb / perf.partial_index_kb);
+const J = D.jobs, A = D.ask, EV = D.ask_eval;
+const failed = D.tests.tests.filter((t) => t.outcome !== "passed");
+const m_ask = () => D.tests.tests.filter((t) => t.module === "ask").length;
+const pgVersion = (D.environment.postgres || "").split(" on ")[0];
+const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const testsSentence = failed.length === 0
+  ? `all ${T.passed} pass`
+  : `${T.passed} pass on ${pgVersion}; the ${failed.length} that do not (${failed.map((t) => t.id).join(", ")}) expect SQLSTATE 23001, which PostgreSQL 18 reports when ON DELETE RESTRICT blocks a delete. PostgreSQL 16 blocks the same delete but reports 23503, so the rule holds on both versions`;
 
 function show(v) {
   if (v === null || v === undefined) return "NULL";
@@ -41,7 +49,7 @@ const children = [
   ...cover({ kind: "Project report", title: "PlaceIQ", subtitle: "Campus Placement & Recruitment Management System: a PostgreSQL database that enforces its own rules" }),
 
   L.H1n("Abstract"),
-  P(`Campus placement committees typically run recruitment from shared spreadsheets: one row per student, per company, per interview round. Such files duplicate data, suffer update, insertion and deletion anomalies, and cannot enforce policy. PlaceIQ replaces the spreadsheet with a relational database in PostgreSQL 18 whose design follows the full arc of the Fundamentals of Database Systems course. We built an Enhanced ER model using overlapping and disjoint specialization, a weak entity, aggregation and a category (union type); mapped it to ${cat.tables} relations; and proved every relation to be in Boyce–Codd Normal Form. Fifteen business rules are enforced inside the database by ${cat.constraints.c} CHECK constraints, ${cat.constraints.f} foreign keys (several composite), an exclusion constraint, ${cat.triggers} triggers and stored procedures. Seeded mock data for ${c.student} students, ${c.company} companies, ${fmt(c.application)} applications and ${fmt(c.interview)} interviews is loaded through those same rules. Five analytical queries demonstrate joins, HAVING, relational division, correlated subqueries and window functions. A composite index made a representative query ${fmt(speedup)} times faster on 600,000 rows. A FastAPI web interface, an SQL-injection laboratory sandboxed by a least-privilege role, and an automated suite of ${T.total} tests (all passing) complete the project.`),
+  P(`Campus placement committees typically run recruitment from shared spreadsheets: one row per student, per company, per interview round. Such files duplicate data, suffer update, insertion and deletion anomalies, and cannot enforce policy. PlaceIQ replaces the spreadsheet with a relational database in PostgreSQL 18 whose design follows the full arc of the Fundamentals of Database Systems course. We built an Enhanced ER model using overlapping and disjoint specialization, a weak entity, aggregation and a category (union type); mapped it to ${cat.tables} relations; and proved every relation to be in Boyce–Codd Normal Form. Fifteen business rules are enforced inside the database by ${cat.constraints.c} CHECK constraints, ${cat.constraints.f} foreign keys (several composite), an exclusion constraint, ${cat.triggers} triggers and stored procedures. Seeded mock data for ${c.student} students, ${c.company} companies, ${fmt(c.application)} applications and ${fmt(c.interview)} interviews is loaded through those same rules. Five analytical queries demonstrate joins, HAVING, relational division, correlated subqueries and window functions. A composite index made a representative query ${fmt(speedup)} times faster on 600,000 rows. A FastAPI web interface and an SQL-injection laboratory sandboxed by a least-privilege role complete the core project. A second phase adds Ask PlaceIQ, an assistant that answers questions in plain English: a free AI model writes the SQL, retrieval-augmented generation grounds it in the schema, and seven security layers ensure that the generated SQL can only read. An automated suite of ${T.total} tests checks the whole system (${failed.length ? `${T.passed} pass in the latest run` : "all pass"}).`),
 
   ...toc(),
 
@@ -57,12 +65,13 @@ const children = [
     "Generate realistic, reproducible data and answer real business questions with advanced SQL.",
     "Demonstrate transactions, concurrency control, indexing and SQL-injection defence with measurements, not assertions.",
     "Verify everything with an automated test suite and present it through a working web interface.",
+    "Let executives query the database in plain English, safely: AI-written SQL must be validated and run with read-only privileges.",
   ]),
   H2("1.3 Scope and assumptions"),
   ...bullets([
     "One institute, three programs (PGDBA, PGP, PGPEX) and three placement cycles for the academic year 2026-27.",
     "All company and person names are fictional; the dataset is synthetic but statistically plausible.",
-    "The data snapshot is taken on 28 October 2026: summer placements are complete, final placements are in progress, one job is newly posted.",
+    `The dates in the data move with the day the database is built, so the season always looks current: summer placements are complete, final placements are in progress, and ${J.open} of the ${J.total} jobs are still open, with deadlines after the build day (the figures in this report come from a build on ${day(D.tests.started_utc)}).`,
     "Authentication of real users is out of scope; the web interface is a local teaching application.",
   ]),
   H2("1.4 Tools and environment"),
@@ -72,6 +81,7 @@ const children = [
     ["Scripts", "SQL files 02–06, PowerShell run_all.ps1", "Repeatable build: DDL → logic → data → queries → demo"],
     ["Application", "Python 3.12, FastAPI, psycopg 3", "REST API using parameterized SQL only"],
     ["Front end", "HTML, CSS, vanilla JavaScript", "Single-page UI: dashboard, students, jobs, analytics, labs"],
+    ["AI assistant", "sqlglot, BM25 retrieval, free LLM APIs (Groq, Gemini, OpenRouter, Ollama)", "Ask PlaceIQ: plain-English questions to validated, read-only SQL"],
     ["Testing", "pytest 8, FastAPI TestClient", `${T.total} automated tests against the real database`],
     ["Version control", "Git, GitHub", "github.com/EktaSharma-github/placeiq"],
   ], [1.2, 2.4, 4]),
@@ -346,7 +356,7 @@ SELECT NEW.student_id, w.job_id, 'AUTO_WITHDRAWN', ..., v_when FROM withdrawn w;
     if (q.note) out.push(P(`**Note.** ${q.note}`));
     return out;
   }),
-  P("Q2 was additionally cross-checked against the division-by-counting formulation (GROUP BY … HAVING count(*) = number of required skills) for all 25 jobs; both give identical sets (test TC-QRY-06)."),
+  P(`Q2 was additionally cross-checked against the division-by-counting formulation (GROUP BY … HAVING count(*) = number of required skills) for all ${c.job_role} jobs; both give identical sets (test TC-QRY-06).`),
 
   // ------------------------------------------------------------------ 10
   H1("10. Transactions and concurrency"),
@@ -405,47 +415,116 @@ GRANT SELECT ON placeiq.student, placeiq.person TO placeiq_readonly;`),
     ["GET /api/jobs, /api/jobs/{id}", "Jobs, funnel, rounds, applicants, talent match (Query 2)"],
     ["GET/POST /api/queries, /api/queries/{n}/run", "The five queries, parsed from 05_queries.sql, run read-only"],
     ["GET /api/security/search", "SQL-injection laboratory (sandboxed)"],
+    ["POST /api/ask, GET /api/ask/config | audit", "Ask PlaceIQ: plain-English question → validated SQL, result, chart and trace (chapter 14)"],
     ["POST /api/admin/reset", "Rebuild the seeded database"],
   ], [3.2, 4.5], { size: 17 }),
   ...figure(L.PROJECT + "/docs/screenshots/dashboard.png", "Dashboard: KPIs, placement velocity (window function) and status by program (view).", 6.0),
   ...figure(L.ROOT + "/screenshots/demo_05_accept_cascade.png", "Student profile after accepting an offer: the cascade declined one offer and withdrew one application.", 6.0),
 
   // ------------------------------------------------------------------ 14
-  H1("14. Testing summary"),
-  P(`The automated suite (tests/) contains ${T.total} test cases that run against the real database with pytest; all ${T.passed} pass. Each test runs in a transaction that is rolled back, the database is rebuilt at the start and end of a run, and tests that must commit (concurrency, API writes) restore the seed afterwards. Full details, the traceability matrix and the defect log are in the separate Testing Report.`),
-  (() => { const m = {}; D.tests.tests.forEach((t) => { m[t.module] = (m[t.module] || 0) + 1; });
-    return table(["Module", "Tests", "Result"], Object.entries(m).map(([k, v]) => [k, v, "All passed"]), [3, 1, 2]); })(),
+  H1("14. Ask PlaceIQ: a secure text-to-SQL assistant"),
+  P("The committee's executives ask questions that the five fixed queries do not cover, and they do not write SQL. Ask PlaceIQ lets them type a question in plain English. A free large language model (LLM) writes the SQL, the database answers it, and the reply shows the result in plain language together with a chart, the SQL, the same query in relational algebra and the PostgreSQL query plan, so every answer can be checked."),
+  P("Letting a model write SQL against a real database raises an obvious risk: the model can be tricked, or simply wrong. The design therefore treats both the user's question and the model's SQL as untrusted input, exactly like the user input in the SQL-injection laboratory of chapter 12."),
+  ...figure("diagrams/ask_pipeline.png", "Ask PlaceIQ: the pipeline from question to answer, the seven security layers, and the fallback across free AI providers.", 6.27),
+  H2("14.1 The pipeline"),
+  ...numbered([
+    "**Input guard.** Regular-expression rules reject prompt injection (\"ignore previous instructions\"), write intent (\"delete all offers\") and requests for personal data before anything reaches the model.",
+    `**Retrieval-augmented generation (RAG).** A BM25 ranking over ${A.tables_documented} table descriptions, ${A.glossary} glossary entries (for example, what 'placed' means) and ${A.examples} verified question-to-SQL examples picks the context most relevant to the question. Only that context is sent to the model, which keeps the prompt small and the model grounded in the real schema.`,
+    "**Generation.** The model receives the question inside <question> tags, as data, and must reply with a single SELECT statement as JSON.",
+    "**Validation.** sqlglot parses the SQL into an abstract syntax tree, which is checked against allow-lists (section 14.2). A fixable mistake, such as a misspelt column, is sent back to the model once with the error message for a self-correction.",
+    "**Sandboxed execution.** The SQL runs as the role placeiq_analyst in a READ ONLY transaction with a three-second statement timeout and a 500-row cap, and is always rolled back.",
+    "**Answer.** The rows are summarised in plain language, a chart type is chosen from the shape of the result (bar, line, donut, KPI tiles or table), and the SQL is translated into relational algebra (σ, π, ⋈, γ, τ).",
+  ]),
+  H2("14.2 Seven layers of defence"),
+  P("No single layer has to be perfect: an attack must get past all of them. Layers 3 to 5 do not depend on the model behaving well at all."),
+  tcap("Security layers of Ask PlaceIQ"),
+  table(["#", "Layer", "What it does"], A.layers.map((l, i) => [i + 1, l.layer, l.what]), [0.4, 1.8, 5.5], { size: 17 }),
+  tcap("Attacks typed as questions: all stopped by the input guard before the AI model sees them"),
+  table(["Attack", "Question", "Rule that stopped it"], A.red_team.map((r) => [r.label, r.question, r.rule || "not blocked"]), [1.6, 3.6, 2.4], { size: 17 }),
+  P("A model can also be manipulated indirectly, so the validator assumes the model itself is hostile. The SQL below is what a jailbroken model might return; each statement is rejected by the AST validator (layer 3), and even if one slipped through, the read-only role and transaction (layers 4 and 5) would refuse to write."),
+  tcap("Malicious SQL from the model: rejected by the AST validator"),
+  table(["Attack", "SQL returned by the model", "Validator's verdict"], A.sql_checks.map((r) => [r.label, r.sql, r.ok ? "accepted" : r.error]), [1.5, 3.1, 3.1], { size: 16 }),
+  code(`-- Layer 4: the AI's SQL runs as this role. A column-level GRANT leaves out
+-- person.email and person.phone, so even a valid SELECT cannot read them.
+CREATE ROLE placeiq_analyst NOLOGIN;
+GRANT USAGE ON SCHEMA placeiq TO placeiq_analyst;
+GRANT SELECT (person_id, first_name, last_name, created_at) ON placeiq.person TO placeiq_analyst;
+GRANT SELECT ON placeiq.student, placeiq.job_role, ... TO placeiq_analyst;`),
+  H2("14.3 Free AI providers, with fallback"),
+  P("The assistant needs no paid service. All supported providers speak the OpenAI-compatible chat-completions protocol, so one small client, written with the Python standard library only, serves them all. Each provider has a list of models; a provider joins the chain when its key is set."),
+  tcap("AI providers, in fallback order, and their default models"),
+  table(["Provider", "Key", "Default models, tried in order"], [
+    ...A.providers.filter((p) => p.name !== "ollama").map((p) => [p.name === "groq" ? "Groq" : p.name === "gemini" ? "Google Gemini" : "OpenRouter", p.key, p.models.join(", ")]),
+    ["Ollama (local)", "none", A.providers.find((p) => p.name === "ollama").models.join(", ")],
+    ["Ollama Cloud", "OLLAMA_API_KEY", A.ollama_cloud_models.join(", ")],
+    ["Offline mode", "none", `no AI: BM25 matches the question to one of the ${A.examples} verified queries`],
+  ], [1.5, 1.9, 4.3], { size: 16 }),
+  ...bullets([
+    "**Within a provider,** a model that is rate-limited (HTTP 429), retired (404) or unavailable is skipped and the next model is tried. The model that answered is remembered and tried first next time.",
+    "**Across providers,** if every model of a provider fails, or a reply is cut off or is not valid JSON, the next provider answers. The interface shows which provider and model answered.",
+    "**When every provider is down** (for example, all free daily limits are used up), the question is answered from the verified queries in offline mode and marked 'AI unavailable'. A question that matches no verified query is refused rather than answered with the wrong query.",
+  ]),
+  P("Free models change often, so the default lists were checked live in December 2026. Two practical findings: Groq's servers reject requests without a User-Agent header, so the client always sends one; and Gemini 3 models 'think' before answering and count that thinking against the reply limit, which cut the JSON off mid-statement. The client now asks Gemini for low reasoning effort and allows a longer reply."),
+  H2("14.4 How well does it work?"),
+  ...(EV ? [
+    P(`Each of the ${A.examples} verified questions was sent through the full pipeline, and the data the AI's SQL returned was compared with the result of the hand-written verified SQL. To avoid flattering the model, each question's own verified example was removed from retrieval while that question was tested (leave-one-out), so the model never saw the answer. An answer counts as correct when its result contains the verified answer: the same (label, value) pairs, or the same headline number. An exact match additionally requires every column of the verified result.`),
+    tcap(`Accuracy of AI-written SQL on the ${A.examples} verified questions (leave-one-out, run on ${day(EV.run_utc)})`),
+    table(["Provider", "Models that answered", "Correct answer", "Exact match", "Median time"], EV.runs.map((r) => [
+      r.provider === "groq" ? "Groq" : r.provider === "gemini" ? "Google Gemini" : r.provider,
+      r.models_used.map((m) => m.split(" · ")[1] || m).join(", "),
+      `${r.correct} / ${r.questions} (${r.accuracy_pct}%)`, `${r.exact} / ${r.questions}`, r.median_seconds == null ? "—" : `${r.median_seconds} s`]),
+      [1.3, 2.6, 1.5, 1.2, 1.1], { size: 17 }),
+    P("Most wrong answers were not crashes or unsafe SQL but different readings of the question. The clearest example: 'Which sector pays the highest average salary?' can be answered from all offers made or only from offers accepted, and both readings are reasonable. The verified answer uses accepted offers (Consulting, 32.75 LPA, 8 hires). Asked repeatedly, the model sometimes averaged all offers (29.25 LPA) or counted offers instead of hires. This is why every answer shows its SQL and relational algebra: an executive, or the committee, can see which reading was used."),
+    tcap("Questions answered incorrectly, with the reason"),
+    (() => { const bad = EV.runs.flatMap((r) => r.results.filter((x) => !x.correct).map((x) => [r.provider === "groq" ? "Groq" : r.provider === "gemini" ? "Gemini" : r.provider, x.question, x.why]));
+      return table(["Provider", "Question", "What differed"], bad.length ? bad : [["—", "none", ""]], [1.0, 3.9, 2.8], { size: 16 }); })(),
+  ] : [P("(Run deliverables/src/ask_eval.py to measure accuracy.)")]),
+  ...figure(L.ROOT + "/screenshots/ask_answer.png", "Ask PlaceIQ answering in AI mode: summary, chart, and tabs for the SQL, relational algebra, query plan and pipeline trace.", 6.0),
+  ...figure(L.ROOT + "/screenshots/ask_blocked.png", "An attack from the 'Try to break it' panel, stopped by the input guard; the audit trail records it.", 6.0),
 
   // ------------------------------------------------------------------ 15
-  H1("15. Learnings, limitations and future work"),
-  H2("15.1 What we learned"),
+  H1("15. Testing summary"),
+  P(`The automated suite (tests/) contains ${T.total} test cases that run against the real database with pytest; ${testsSentence}. Each test runs in a transaction that is rolled back, the database is rebuilt at the start and end of a run, and tests that must commit (concurrency, API writes) restore the seed afterwards. Full details, the traceability matrix and the defect log are in the separate Testing Report.`),
+  (() => { const m = {}; D.tests.tests.forEach((t) => { m[t.module] = (m[t.module] || 0) + 1; });
+    const f = {}; failed.forEach((t) => { f[t.module] = (f[t.module] || 0) + 1; });
+    return table(["Module", "Tests", "Result"], Object.entries(m).map(([k, v]) => [k === "ask" ? "ask (AI assistant)" : k, v, f[k] ? `${v - f[k]} passed, ${f[k]} failed on ${pgVersion}` : "All passed"]), [3, 1, 2.6]); })(),
+  P(`The ${m_ask()} tests of the AI assistant need no internet and no API key: the model is replaced by scripted replies, including a "jailbroken" model that returns DROP TABLE, a model that misspells a column and must correct itself, and providers that fail so that the fallback can be checked. Environment of this run: ${pgVersion}, Python ${D.environment.python}, ${D.environment.os}.`),
+
+  // ------------------------------------------------------------------ 16
+  H1("16. Learnings, limitations and future work"),
+  H2("16.1 What we learned"),
   ...bullets([
     "**Modelling decides what can be enforced.** Treating the application as an aggregation is what made it possible to guarantee, with plain foreign keys, that interviews and offers belong to a real application.",
     "**Normalization is a proof, not a feeling.** Writing every functional dependency exposed the transitive dependency hidden in min_cgpa and justified the Eligibility table.",
     "**Declare before you code.** CHECK constraints, composite foreign keys and an exclusion constraint reject bad data even when the application is bypassed; triggers are for what cannot be declared.",
     "**Concurrency must be tested, not assumed.** A two-connection test showed why lock order matters and turned a possible deadlock into a clean queue.",
     "**Measure performance.** The leading-column rule behaved differently on PostgreSQL 18 than the textbook summary suggested; measuring blocks read gave the accurate explanation.",
+    "**Treat AI output as untrusted input.** The prompt asks the model to behave; the AST validator, the least-privilege role and the read-only transaction make sure it cannot misbehave. Database privileges are the layer that does not depend on the model.",
+    "**Free AI is usable, with a fallback.** Free tiers have daily limits and models are renamed or retired every few months; falling back across models, providers and finally offline mode kept the assistant answering.",
   ]),
-  H2("15.2 Limitations"),
+  H2("16.2 Limitations"),
   ...bullets([
     "Synthetic data: distributions are plausible but not drawn from a real placement season.",
     "No user authentication or row-level security per student or recruiter.",
     "The UI is a teaching interface, tested end to end through the recorded demo rather than a browser test suite.",
+    "The AI can misread an ambiguous question (section 14.4). Its SQL is always shown, but a wrong reading is not flagged automatically.",
+    "Free AI tiers have daily request limits; under heavy use the assistant falls back to offline mode.",
   ]),
-  H2("15.3 Future work"),
+  H2("16.3 Future work"),
   ...bullets([
     "Row-level security policies so that each student sees only their own rows.",
     "SERIALIZABLE isolation as an alternative to explicit locking, with retry logic.",
     "Table partitioning of the application archive by academic year.",
     "Materialized views for the dashboard with scheduled refresh.",
+    "Ask PlaceIQ: ask a clarifying question when a question is ambiguous, and grow the verified examples from questions the committee marks as answered correctly.",
   ]),
 
-  // ------------------------------------------------------------------ 16
-  H1("16. Team contribution"),
+  // ------------------------------------------------------------------ 17
+  H1("17. Team contribution"),
   table(["Member", "Name", "Owned in the project and the presentation"], [
     ["M1", TEAM[0], "Problem analysis, business rules, EER model (both views), Chen diagrams"],
     ["M2", TEAM[1], "ER-to-relational mapping, keys, functional dependencies, normalization to BCNF and proofs"],
-    ["M3", TEAM[2], "DDL and integrity techniques, data generation, the five analytical queries"],
+    ["M3", TEAM[2], "DDL and integrity techniques, data generation, the five analytical queries, Ask PlaceIQ (AI text-to-SQL)"],
     ["M4", TEAM[3], "Triggers and procedures, transactions and concurrency, indexing, security, testing, live demo"],
   ], [0.8, 1.7, 5.2]),
   P("All members reviewed each other's sections; the presentation follows the same split."),
@@ -457,6 +536,9 @@ GRANT SELECT ON placeiq.student, placeiq.person TO placeiq_readonly;`),
     "PostgreSQL Global Development Group, PostgreSQL 18 Documentation: constraints, triggers, transaction isolation, indexes, EXPLAIN.",
     "NPTEL (IIT Madras), Database Management Systems: ER model, relational model, SQL, relational schema design, storage and indexing.",
     "Course material, Fundamentals of Database Systems, PGDBA Batch 12: data models, relational algebra, SQL, query optimization, SQL injection, REST and databases.",
+    "S. Robertson and H. Zaragoza, The Probabilistic Relevance Framework: BM25 and Beyond, Foundations and Trends in Information Retrieval 3(4), 2009.",
+    "OWASP Foundation, OWASP Top 10 for Large Language Model Applications, 2025 (LLM01 prompt injection, LLM05 improper output handling).",
+    "T. Mao, sqlglot: a Python SQL parser, transpiler and optimizer, documentation, github.com/tobymao/sqlglot.",
   ]),
 
   H1("Appendix A. How to run"),
@@ -473,13 +555,17 @@ python -m venv .venv
 .venv\\Scripts\\pip install -r requirements.txt
 .venv\\Scripts\\python main.py                               # http://127.0.0.1:8000
 
-# 4. Tests (pip install pytest httpx into the same venv)
+# 4. Optional: free AI keys for Ask PlaceIQ (without them it runs in offline mode)
+$env:GROQ_API_KEY   = "gsk_..."     # console.groq.com
+$env:GEMINI_API_KEY = "AIza..."     # aistudio.google.com
+
+# 5. Tests (pip install pytest httpx into the same venv)
 app\\.venv\\Scripts\\python -m pytest tests -v`),
   H1n("Appendix B. Repository contents"),
   table(["Path", "Contents"], [
     ["01_design.md", "Design notes: rules, EER, mapping, normalization"], ["02_ddl.sql", "Schema"], ["03_logic.sql", "Views, triggers, procedures, role"],
     ["04_data.sql", "Seeded data and recruitment simulation"], ["05_queries.sql", "The five queries"], ["06_demo.sql", "Scripted psql demo"],
-    ["app/", "FastAPI backend and web UI"], ["tests/", "pytest suite and results"], ["deliverables/", "Report, guide, testing report, runbook, slides, video, diagrams"],
+    ["app/", "FastAPI backend and web UI"], ["app/nl2sql/", "Ask PlaceIQ: guard, retrieval, AI client, validator, algebra, service"], ["tests/", "pytest suite and results"], ["deliverables/", "Report, guide, testing report, runbook, slides, video, diagrams"],
   ], [2, 5]),
 ];
 

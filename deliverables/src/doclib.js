@@ -124,7 +124,7 @@ function cover({ title, subtitle, kind, extra = [] }) {
     team,
     spacer(300),
     ...extra,
-    big("November 2026  ·  github.com/EktaSharma-github/placeiq", 20, COLOR.muted, { after: 0 }),
+    big("December 2026  ·  github.com/EktaSharma-github/placeiq", 20, COLOR.muted, { after: 0 }),
     pageBreak(),
   ];
 }
