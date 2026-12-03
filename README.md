@@ -96,18 +96,25 @@ question ─▶ input guard ─▶ retrieve context (RAG) ─▶ LLM writes SQL 
 |---|---|---|
 | Groq (Llama 3.3 70B), recommended | free API key from console.groq.com | `GROQ_API_KEY` |
 | Google Gemini (2.5 Flash) | free key from aistudio.google.com | `GEMINI_API_KEY` |
-| OpenRouter (`:free` models) | free key | `OPENROUTER_API_KEY` |
+| OpenRouter (`:free` models) | free key from openrouter.ai, no card needed | `OPENROUTER_API_KEY` (tries 5 free models in turn) |
 | Ollama | runs locally, no key, no internet | `LLM_PROVIDER=ollama` |
 | **Offline mode** (default) | nothing | no key needed |
 
 Without a key, the app runs in **offline mode**: questions are matched against the 26 verified queries by BM25, which also accepts paraphrases ("best paying sector" matches "average CTC by sector"). A question it can't match confidently is refused, never answered with the wrong query, so a classroom demo works with no internet. `LLM_MODEL` overrides the default model.
+
+**Using OpenRouter's free models.** OpenRouter adds and retires `:free` models often, and each one has its own small rate limit. So `LLM_MODEL` takes a comma-separated list: the client tries the models in order, skips any that is retired (404) or rate-limited (429), and remembers the one that worked, so later questions go to it first. With no `LLM_MODEL`, it tries Llama 3.3 70B, DeepSeek V3, Qwen 2.5 Coder 32B, Mistral Small 3.1 and Gemma 3 27B, in that order. If all of them have been retired, pick current ones at <https://openrouter.ai/models?q=free>.
+
+```powershell
+$env:OPENROUTER_API_KEY = "sk-or-..."
+$env:LLM_MODEL = "meta-llama/llama-3.3-70b-instruct:free,qwen/qwen-2.5-coder-32b-instruct:free"   # optional
+```
 
 ```powershell
 $env:GROQ_API_KEY = "gsk_..."      # optional; omit for offline mode
 .venv\Scripts\python main.py      # then open http://127.0.0.1:8000/#/ask
 ```
 
-The code is in [app/nl2sql/](app/nl2sql/), and the 59 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
+The code is in [app/nl2sql/](app/nl2sql/), and the 60 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
 
 ## Schema at a glance
 
@@ -193,7 +200,7 @@ The mock data uses a fixed seed, so every run produces the same dataset: 16 fict
 | [app/main.py](app/main.py) | FastAPI REST API (parameterized queries only, except the sandboxed injection demo) |
 | [app/nl2sql/](app/nl2sql/) | Ask PlaceIQ: knowledge base, BM25 retriever, guards and AST validator, free-LLM client, relational-algebra translator, pipeline |
 | [app/static/](app/static/) | Front-end: plain HTML, CSS and JavaScript, no build step |
-| [tests/](tests/) | 150 pytest tests (91 core + 59 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
+| [tests/](tests/) | 151 pytest tests (91 core + 60 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
 | [deliverables/](deliverables/) | Project report, presentation (.pptx), understanding guide, testing report, demo runbook (each with a PDF), demo video, diagrams |
 
 ## Tests

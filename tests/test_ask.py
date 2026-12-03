@@ -334,3 +334,53 @@ def test_rate_limiter():
     rl = RateLimiter(limit=3, window=60)
     assert [rl.allow("a")[0] for _ in range(4)] == [True, True, True, False]
     assert rl.allow("b")[0] is True
+
+
+def test_openrouter_free_model_fallback(monkeypatch):
+    """TC-ASK-25 | LLM | with a list of free models, retired (404) and rate-limited (429) ones are skipped, and the working one is tried first next time"""
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen.append((body["model"], self.headers.get("X-Title")))
+            if body["model"] == "retired:free":
+                code, out = 404, {"error": {"message": "No endpoints found for retired:free", "code": 404}}
+            elif body["model"] == "busy:free":
+                code, out = 200, {"error": {"message": "Rate limit exceeded: free-models-per-min", "code": 429}}
+            else:
+                code, out = 200, {"choices": [{"message": {"content": '{"sql": "SELECT 1"}'}}]}
+            data = json.dumps(out).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/api/v1/chat/completions"
+    monkeypatch.setitem(llm.PROVIDERS, "openrouter", {**llm.PROVIDERS["openrouter"], "url": url})
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
+    monkeypatch.setenv("LLM_MODEL", "retired:free, busy:free, good:free")
+    monkeypatch.setattr(llm, "_LAST_GOOD", {})
+    try:
+        cfg = llm.resolve_config()
+        assert cfg.label == "openrouter · retired:free (+2 fallbacks)"
+        assert llm.parse_json(llm.chat(cfg, [{"role": "user", "content": "hi"}])) == {"sql": "SELECT 1"}
+        assert [m for m, _ in seen] == ["retired:free", "busy:free", "good:free"]
+        assert seen[0][1] == "PlaceIQ"                                   # attribution header sent
+        assert cfg.label == "openrouter · good:free (+2 fallbacks)"
+
+        seen.clear()                                                     # next request: fresh config
+        llm.chat(llm.resolve_config(), [{"role": "user", "content": "again"}])
+        assert [m for m, _ in seen] == ["good:free"]                     # remembered, no wasted calls
+
+        monkeypatch.setenv("LLM_MODEL", "retired:free")
+        with pytest.raises(llm.LLMError, match="openrouter.ai/models"):
+            llm.chat(llm.resolve_config(), [{"role": "user", "content": "x"}])
+    finally:
+        server.shutdown()
