@@ -40,11 +40,10 @@ def scripted(monkeypatch):
     replies, calls = [], []
     monkeypatch.setattr(llm, "resolve_config", lambda: llm.LLMConfig("groq", "mock-model", "http://mock", "k", True))
 
-    def fake_chat(cfg, messages, **kw):
+    def fake_chat(cfg, messages, check=None, **kw):
         calls.append(messages)
-        if not replies:
-            return json.dumps({"answer": "Scripted summary.", "follow_ups": ["Next?"]})
-        return replies.pop(0)
+        out = replies.pop(0) if replies else json.dumps({"answer": "Scripted summary.", "follow_ups": ["Next?"]})
+        return check(out) if check else out
 
     monkeypatch.setattr(llm, "chat", fake_chat)
     return replies, calls
@@ -296,6 +295,10 @@ def test_provider_resolution(monkeypatch):
     assert llm.resolve_config().model == "my-model"                        # per-provider override
     monkeypatch.setenv("LLM_PROVIDER", "gemini,groq")
     assert [c.provider for c in llm.resolve_config().chain] == ["gemini", "groq"]
+    monkeypatch.setenv("OLLAMA_API_KEY", "o")                               # Ollama Cloud joins the chain
+    monkeypatch.setenv("LLM_PROVIDER", "groq,ollama")
+    cloud = llm.resolve_config().chain[1]
+    assert (cloud.provider, cloud.url) == ("ollama", llm.OLLAMA_CLOUD["url"])
     monkeypatch.setenv("LLM_PROVIDER", "offline")
     assert llm.resolve_config().provider == "offline"
 
@@ -349,6 +352,35 @@ def test_fallback_across_providers(monkeypatch):
     finally:
         busy.shutdown()
         good.shutdown()
+
+
+def test_bad_reply_moves_to_next_provider(monkeypatch):
+    """TC-ASK-29 | LLM | a reply that is cut off or not valid JSON counts as a failure: the next model/provider answers"""
+    replies = {"groq": [{"content": '{"sql": "SELECT', "finish_reason": "length"},      # cut off
+                        {"content": "Sure! Here is the query you asked for.", "finish_reason": "stop"}],
+               "gemini": [{"content": '{"sql": "SELECT 3"}', "finish_reason": "stop"}]}
+    sent = []
+
+    def fake_post(cfg, model, messages, temperature, max_tokens, want_json, timeout):
+        sent.append((cfg.provider, model, max_tokens))
+        r = replies[cfg.provider].pop(0)
+        if r["finish_reason"] == "length":
+            raise llm.LLMError(f"{model}: the reply was cut off")
+        return r["content"]
+    monkeypatch.setattr(llm, "_post", fake_post)
+    monkeypatch.setattr(llm, "_LAST_GOOD", {})
+    monkeypatch.setattr(llm, "_LAST_PROVIDER", [])
+    groq = llm.LLMConfig("groq", "m1,m2", "http://mock", "k", True)
+    groq.fallbacks = [llm.LLMConfig("gemini", "g1", "http://mock", "k", True)]
+    from nl2sql.service import _json_object
+    assert llm.chat(groq, [{"role": "user", "content": "q"}], check=_json_object) == {"sql": "SELECT 3"}
+    assert [p for p, _, _ in sent] == ["groq", "groq", "gemini"] and groq.answered_by == "gemini"
+
+
+def test_gemini_gets_room_to_think():
+    """TC-ASK-30 | LLM | Gemini requests ask for low reasoning effort and enough tokens, so the JSON isn't cut off"""
+    spec = llm.PROVIDERS["gemini"]
+    assert spec["extra"]["reasoning_effort"] == "low" and spec["min_tokens"] >= 2048
 
 
 def test_offline_fallback_when_every_provider_fails(monkeypatch):

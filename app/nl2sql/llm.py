@@ -10,11 +10,13 @@ so one small client (standard library only, no SDK) covers them:
   gemini       free key, aistudio.google.com          GEMINI_API_KEY       GEMINI_MODEL
   openrouter   free key, openrouter.ai (":free")      OPENROUTER_API_KEY   OPENROUTER_MODEL
   ollama       installed locally, no key/internet     (none)               OLLAMA_MODEL
+               or Ollama Cloud (ollama.com), with a key  OLLAMA_API_KEY       OLLAMA_MODEL
 
 FALLBACK ACROSS PROVIDERS. Every provider that has a key (and Ollama, if it
 is running) joins a chain, in the order above. A question goes to the first;
 if that provider fails (daily limit reached, key rejected, unreachable, every
-model retired) the next one answers. If they all fail, the service falls back
+model retired, or replies that are cut off or not valid JSON) the next one
+answers. If they all fail, the service falls back
 to offline mode. LLM_PROVIDER narrows or reorders the chain, e.g.
     LLM_PROVIDER=gemini,groq        only these two, Gemini first
     LLM_PROVIDER=offline            no AI at all
@@ -47,16 +49,19 @@ PROVIDERS = {
              "model": ",".join([
                  "openai/gpt-oss-120b",                 # strong at SQL, on Groq's free plan
                  "openai/gpt-oss-20b",
-                 "qwen/qwen3-32b",
-                 "llama-3.3-70b-versatile",             # older default; skipped if retired
+                 "qwen/qwen3.8-27b",
              ])},
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
                "key": "GEMINI_API_KEY", "json_mode": True,
                "model": ",".join([
-                   "gemini-2.5-flash",
-                   "gemini-2.5-flash-lite",             # lower quality, larger free daily quota
-                   "gemini-3-flash-preview",
-               ])},
+                   "gemini-3.5-flash-lite",             # fast (about 1 s), larger free daily quota
+                   "gemini-3-flash-preview",            # stronger but slower (10-25 s)
+                   "gemini-flash-lite-latest",          # Google's aliases for its current models
+                   "gemini-flash-latest",
+               ]),
+               # Gemini 3 models "think" first, and the thinking counts against
+               # max_tokens: keep it short and leave room, or the JSON is cut off.
+               "extra": {"reasoning_effort": "low"}, "min_tokens": 4096},
     "openrouter": {"url": "https://openrouter.ai/api/v1/chat/completions",
                    "key": "OPENROUTER_API_KEY", "json_mode": False,
                    "model": ",".join([
@@ -71,6 +76,10 @@ PROVIDERS = {
                "key": None, "json_mode": True,
                "model": ",".join(["qwen2.5-coder:7b", "qwen3:8b", "llama3.1:8b"])},
 }
+# With OLLAMA_API_KEY set, "ollama" means Ollama Cloud's hosted models instead
+# of a local install (free usage is limited; ollama.com/plans).
+OLLAMA_CLOUD = {"url": "https://ollama.com/v1/chat/completions",
+                "model": ",".join(["gpt-oss:120b", "gpt-oss:20b", "deepseek-v4.1-flash", "gemma4:31b"])}
 DEFAULT_ORDER = ["groq", "gemini", "openrouter", "ollama"]
 
 
@@ -132,12 +141,15 @@ def resolve_config() -> LLMConfig:
         key = os.getenv(spec["key"], "") if spec["key"] else ""
         if spec["key"] and not key:
             continue
-        if name == "ollama" and name not in wanted and not _ollama_running():
+        url, default_model = spec["url"], spec["model"]
+        if name == "ollama" and os.getenv("OLLAMA_API_KEY"):
+            key, url, default_model = os.getenv("OLLAMA_API_KEY"), OLLAMA_CLOUD["url"], OLLAMA_CLOUD["model"]
+        elif name == "ollama" and name not in wanted and not _ollama_running():
             continue
         model = (os.getenv(f"{name.upper()}_MODEL")
                  or (os.getenv("LLM_MODEL") if len(wanted) == 1 else None)
-                 or spec["model"])
-        cfg = LLMConfig(name, model, spec["url"], key, spec["json_mode"])
+                 or default_model)
+        cfg = LLMConfig(name, model, url, key, spec["json_mode"])
         cfg.used_model = _LAST_GOOD.get(name, "") if _LAST_GOOD.get(name) in cfg.models else ""
         chain.append(cfg)
     if not chain:
@@ -152,7 +164,9 @@ _FALLBACK_CODES = {404, 410, 429}
 
 
 def _post(cfg: LLMConfig, model: str, messages, temperature, max_tokens, want_json, timeout) -> str:
-    body = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
+    spec = PROVIDERS.get(cfg.provider, {})
+    body = {"model": model, "messages": messages, "temperature": temperature,
+            "max_tokens": max(max_tokens, spec.get("min_tokens", 0)), **spec.get("extra", {})}
     if want_json and cfg.json_mode:
         body["response_format"] = {"type": "json_object"}
     headers = {"Content-Type": "application/json", "User-Agent": "placeiq-nl2sql/1.0",
@@ -165,23 +179,30 @@ def _post(cfg: LLMConfig, model: str, messages, temperature, max_tokens, want_js
     if "error" in payload and not payload.get("choices"):          # OpenRouter can return 200 + error
         err = payload["error"]
         raise urllib.error.HTTPError(cfg.url, int(err.get("code") or 502), str(err.get("message")), None, None)
-    content = payload["choices"][0]["message"].get("content")
+    choice = payload["choices"][0]
+    content = choice["message"].get("content")
     if not content:
         raise LLMError(f"{model} returned an empty reply")
+    if choice.get("finish_reason") == "length" and want_json:
+        raise LLMError(f"{model}: the reply was cut off")
     return content
 
 
 def chat(cfg: LLMConfig, messages: list[dict], *, temperature: float = 0.0,
-         max_tokens: int = 900, want_json: bool = True, timeout: float = 30.0) -> str:
+         max_tokens: int = 900, want_json: bool = True, timeout: float = 30.0, check=None):
     """One chat-completion call. Tries each provider in the chain in turn; within
-    a provider, walks its model list (see _chat_one)."""
+    a provider, walks its model list (see _chat_one).
+
+    `check`, if given, is applied to each reply (e.g. parse_json); if it raises
+    LLMError the reply counts as a failure and the next model is tried. The
+    checked value is returned."""
     if cfg.provider == "offline":
         raise LLMError("offline mode has no model")
     failures = []
     for c in cfg.chain:
         try:
             out = _chat_one(c, messages, temperature=temperature, max_tokens=max_tokens,
-                            want_json=want_json, timeout=timeout)
+                            want_json=want_json, timeout=timeout, check=check)
         except LLMError as e:
             failures.append(f"{c.provider}: {e}")
             continue
@@ -194,7 +215,7 @@ def chat(cfg: LLMConfig, messages: list[dict], *, temperature: float = 0.0,
 
 
 def _chat_one(cfg: LLMConfig, messages: list[dict], *, temperature: float, max_tokens: int,
-              want_json: bool, timeout: float) -> str:
+              want_json: bool, timeout: float, check=None):
     """One provider. Walks the model list on retired / rate-limited models, and
     retries the same model once on a transient 5xx."""
     failures = []
@@ -207,6 +228,8 @@ def _chat_one(cfg: LLMConfig, messages: list[dict], *, temperature: float, max_t
         for attempt in range(2):
             try:
                 out = _post(cfg, model, messages, temperature, max_tokens, want_json, timeout)
+                if check is not None:
+                    out = check(out)
                 cfg.used_model = model
                 _remember(cfg.provider, model)
                 return out
@@ -228,7 +251,7 @@ def _chat_one(cfg: LLMConfig, messages: list[dict], *, temperature: float, max_t
                 failures.append(f"{model}: malformed reply ({e})")
                 break
             except LLMError as e:
-                failures.append(str(e))
+                failures.append(f"{model}: {e}" if not str(e).startswith(model) else str(e))
                 break
     hint = (" Free models change often: pick current ones at https://openrouter.ai/models?q=free and set "
             "LLM_MODEL to a comma-separated list." if cfg.provider == "openrouter" else "")

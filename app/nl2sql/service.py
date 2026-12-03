@@ -238,6 +238,14 @@ class Trace:
         self.steps.append({"step": step, "status": status, "detail": detail, "ms": ms})
 
 
+def _json_object(text: str) -> dict:
+    """Reply check for llm.chat: the reply must hold a JSON object, or the next model is tried."""
+    out = llm.parse_json(text)
+    if not isinstance(out, dict):
+        raise llm.LLMError("the model did not return a JSON object")
+    return out
+
+
 class AskService:
     def __init__(self, connect: Callable[[], psycopg.Connection]):
         self.connect = connect
@@ -265,10 +273,7 @@ class AskService:
 
     # ----- generation --------------------------------------------------------
     def _generate(self, cfg, question, ctx, history, repair=None) -> dict:
-        out = llm.parse_json(llm.chat(cfg, _sql_messages(question, ctx, history, repair)))
-        if not isinstance(out, dict):
-            raise llm.LLMError("the model did not return a JSON object")
-        return out
+        return llm.chat(cfg, _sql_messages(question, ctx, history, repair), check=_json_object)
 
     def _offline(self, question: str, ai_down: bool = False) -> dict:
         hits = INDEX.search(question, k=3, kind="example")
@@ -291,9 +296,9 @@ class AskService:
         if use_model and cfg.provider != "offline" and rows:
             try:
                 payload = {"question": question, "columns": columns, "row_count": len(rows), "rows": rows[:25]}
-                out = llm.parse_json(llm.chat(cfg, [
+                out = llm.chat(cfg, [
                     {"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
-                    {"role": "user", "content": json.dumps(payload, default=str)}], temperature=0.2, max_tokens=400))
+                    {"role": "user", "content": json.dumps(payload, default=str)}], temperature=0.2, max_tokens=400, check=_json_object)
                 answer = str(out.get("answer", "")).strip()
                 follow = [str(f)[:160] for f in (out.get("follow_ups") or []) if isinstance(f, str)][:3]
                 if answer:
@@ -333,7 +338,7 @@ class AskService:
                       f"{len(ctx['examples'])} verified examples", t0)
 
             # 3. generate
-            cache_key = hashlib.sha256(json.dumps([question.lower(), history, cfg.label]).encode()).hexdigest()
+            cache_key = hashlib.sha256(json.dumps([question.lower(), history, [(c.provider, c.model) for c in cfg.chain]]).encode()).hexdigest()
             t0 = time.perf_counter()
             if cache_key in self.cache:
                 gen = dict(self.cache[cache_key])
@@ -370,7 +375,7 @@ class AskService:
                               answer=gen.get("cannot_answer") or "This question can't be answered from the "
                                                                 "placement database.",
                               follow_ups=self._follow_ups(question))
-                return self._finish(result, trace)
+                return self._finish(result, trace, cfg)
 
             # 4 + 5. validate, execute; one self-repair round for honest mistakes
             sql = gen["sql"]
@@ -446,9 +451,11 @@ class AskService:
             trace.add("Database", "error", (e.diag.message_primary or str(e)).strip())
             result.update(status="error", answer="The generated query failed in the database.",
                           detail=(e.diag.message_primary or str(e)).strip(), sql=result.get("sql") or None)
-        return self._finish(result, trace)
+        return self._finish(result, trace, cfg)
 
-    def _finish(self, result: dict, trace: Trace) -> dict:
+    def _finish(self, result: dict, trace: Trace, cfg=None) -> dict:
+        if cfg is not None and result.get("mode") in ("llm", "cache"):
+            result["provider"] = cfg.label          # the provider that actually answered
         result["total_ms"] = round((time.perf_counter() - trace.started) * 1000, 1)
         self.audit.appendleft({
             "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
