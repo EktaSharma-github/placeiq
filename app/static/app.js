@@ -728,6 +728,7 @@ document.addEventListener('click', e => {
 /* ---------------------------------------------------------------- router */
 
 const routes = {
+  ask: (...args) => (window.renderAsk ? window.renderAsk(...args) : null),   // defined in ask.js
   dashboard: renderDashboard,
   students: renderStudents,
   student: renderStudent,

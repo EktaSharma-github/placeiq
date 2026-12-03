@@ -35,6 +35,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from nl2sql.api import build_router as build_ask_router
+
 APP_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = APP_DIR.parent
 STATIC_DIR = APP_DIR / "static"
@@ -667,6 +669,13 @@ def reset_database():
             raise HTTPException(500, f"{script} failed: {result.stderr.strip()[-800:]}")
     return {"message": "Demo data restored",
             "elapsed_s": round(time.perf_counter() - started, 1)}
+
+
+# ---------------------------------------------------------------------------
+# Ask PlaceIQ: natural-language questions -> validated SQL (see nl2sql/)
+# ---------------------------------------------------------------------------
+
+app.include_router(build_ask_router(connect))
 
 
 # ---------------------------------------------------------------------------

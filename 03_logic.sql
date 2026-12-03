@@ -519,3 +519,40 @@ END $$;
 GRANT USAGE  ON SCHEMA placeiq        TO placeiq_readonly;
 GRANT SELECT ON placeiq.student,
                 placeiq.person        TO placeiq_readonly;
+
+
+-- =====================================================================
+-- ANALYST ROLE FOR THE AI ASSISTANT ("Ask PlaceIQ", app/nl2sql)
+--     SQL written by a language model is untrusted, so it runs as a role
+--     that can only read. Two DCL ideas are shown here:
+--       * table privileges: SELECT on the schema, nothing else
+--       * COLUMN privileges: on person, every column EXCEPT email and
+--         phone, so even a jailbroken model cannot read contact details
+--     The app adds a READ ONLY transaction and a statement timeout.
+--     (Views run with their owner's rights; neither view exposes
+--     email or phone.)
+-- =====================================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'placeiq_analyst') THEN
+        CREATE ROLE placeiq_analyst NOLOGIN;
+    END IF;
+END $$;
+
+GRANT USAGE ON SCHEMA placeiq TO placeiq_analyst;
+
+GRANT SELECT ON placeiq.program, placeiq.placement_cycle, placeiq.skill,
+                placeiq.student, placeiq.committee_member, placeiq.sponsor,
+                placeiq.company, placeiq.alumnus, placeiq.sponsorship,
+                placeiq.recruiter, placeiq.job_role, placeiq.internship_role,
+                placeiq.fulltime_role, placeiq.eligibility, placeiq.student_skill,
+                placeiq.job_required_skill, placeiq.application,
+                placeiq.interview_round, placeiq.interview, placeiq.offer,
+                placeiq.placement_log,
+                placeiq.v_job_details, placeiq.v_placement_status
+             TO placeiq_analyst;
+
+-- Column-level grant: no email, no phone.
+GRANT SELECT (person_id, first_name, last_name, created_at)
+             ON placeiq.person TO placeiq_analyst;

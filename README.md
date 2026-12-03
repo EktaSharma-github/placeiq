@@ -32,6 +32,7 @@ PlaceIQ normalizes this data into 22 BCNF tables. Each business rule becomes a c
 | **Analytical SQL** | Relational division, window functions (`DENSE_RANK`, `NTILE`, running `SUM OVER`), correlated subqueries, `LATERAL`, CTEs, views |
 | **Performance** | `EXPLAIN ANALYZE` on 600k rows: **72.8 ms → 0.16 ms** with a composite index, **0.08 ms** with a partial index that is 25× smaller |
 | **Security** | A live SQL-injection demo: string concatenation leaks all 180 records, while bound parameters return 0. The vulnerable path is sandboxed by a least-privilege role (`GRANT SELECT` only) and a read-only transaction |
+| **AI text-to-SQL** | Executives ask in plain English and get an answer, the SQL, relational algebra, a live chart and the query plan. RAG over the schema, 7 security layers, free LLMs or a fully offline mode |
 | **Web UI + REST API** | A FastAPI backend and a browser front-end where every action (apply, make offer, accept) goes through the real triggers, and rejections show which trigger refused them |
 
 ## Web UI
@@ -46,6 +47,7 @@ The UI is a thin client. The database enforces every rule, and the REST API forw
 
 | Page | What it demonstrates |
 |---|---|
+| **Ask PlaceIQ** | Natural-language questions answered with plain-English text, SQL, relational algebra, a live chart and the query plan, plus red-team prompts that show each security layer blocking an attack |
 | **Dashboard** | Placement KPIs, a cumulative placement-velocity chart (window functions), and status per program from the `v_placement_status` view |
 | **Students** | Search; full profile with applications, interviews and skills; **Apply** (the eligibility trigger) and **Accept / Decline** (`sp_accept_offer` plus the one-offer cascade) |
 | **Jobs** | Hiring funnel, interview rounds (weak entity), applicants with **Make offer**, and the Query 2 talent match with one-click Apply |
@@ -55,6 +57,57 @@ The UI is a thin client. The database enforces every rule, and the REST API forw
 | **Reset demo data** | Rebuilds the database in about 2 seconds, so demos are repeatable |
 
 Interactive API documentation (Swagger) is served at `/docs`.
+
+## Ask PlaceIQ: text-to-SQL for executives
+
+An executive types a question in plain English, for example *"Which sector pays the most?"* The assistant answers in plain language and also shows:
+
+- the **SQL** it wrote, and the same query in **relational algebra** (σ π ⋈ γ τ)
+- a **live chart** picked to fit the result (bar, line, donut, KPI tiles or table), which can be switched with one click
+- the PostgreSQL **query plan** (estimated cost, indexes chosen, actual run time)
+- a **trace** of every pipeline step, the schema context it retrieved, and the validator's checks
+- suggested **follow-up questions**, follow-up context (the last two answers), CSV export and an **audit trail**
+
+```
+question ─▶ input guard ─▶ retrieve context (RAG) ─▶ LLM writes SQL ─▶ AST validator ─▶ sandboxed run ─▶ chart + summary
+               │                 BM25 over schema docs,     │ one self-correction    │ placeiq_analyst role,
+               │                 glossary, 26 verified      │ round on a fixable     │ READ ONLY, 3 s timeout,
+               ▼                 question→SQL examples      ▼ error                  ▼ 500-row cap, ROLLBACK
+            blocked                                       blocked                 blocked
+```
+
+![Ask PlaceIQ](docs/screenshots/ask.png)
+
+**Security: seven layers, so no single one has to be perfect.** Both the question and the model's SQL are treated as untrusted.
+
+| # | Layer | What it stops |
+|---|---|---|
+| 1 | Input guard (`nl2sql/guard.py`) | Prompt injection ("ignore previous instructions"), write intent ("delete all offers"), requests for personal data. None of these reach the model |
+| 2 | Fenced system prompt | The question is passed as data inside `<question>` tags. The model may only reply with one SELECT, as JSON |
+| 3 | AST validator (sqlglot) | Stacked statements, any DML/DDL node (including `DELETE` hidden in a CTE, `SELECT INTO`, `FOR UPDATE`), system catalogs, tables outside an allow-list, `email`/`phone` columns, functions outside an allow-list (`pg_sleep`, `pg_read_file`, `set_config`…) |
+| 4 | Least-privilege role | SQL runs as `placeiq_analyst`: SELECT-only, with a **column-level GRANT** that leaves out `person.email` and `person.phone` |
+| 5 | Read-only sandbox | `READ ONLY` transaction, `statement_timeout = 3s`, 500-row cap, always rolled back |
+| 6 | Rate limit and audit | 12 questions per minute per client. Every question and every block is logged |
+| 7 | Safe output | Results are HTML-escaped in the browser, CSV cells are guarded against formula injection, and the summariser is told the rows are data |
+
+**Free AI, or no AI at all.** All supported providers use the OpenAI-compatible protocol, so a single client (Python standard library, no SDK) works with each of them:
+
+| Provider | Cost | Set |
+|---|---|---|
+| Groq (Llama 3.3 70B), recommended | free API key from console.groq.com | `GROQ_API_KEY` |
+| Google Gemini (2.5 Flash) | free key from aistudio.google.com | `GEMINI_API_KEY` |
+| OpenRouter (`:free` models) | free key | `OPENROUTER_API_KEY` |
+| Ollama | runs locally, no key, no internet | `LLM_PROVIDER=ollama` |
+| **Offline mode** (default) | nothing | no key needed |
+
+Without a key, the app runs in **offline mode**: questions are matched against the 26 verified queries by BM25, which also accepts paraphrases ("best paying sector" matches "average CTC by sector"). A question it can't match confidently is refused, never answered with the wrong query, so a classroom demo works with no internet. `LLM_MODEL` overrides the default model.
+
+```powershell
+$env:GROQ_API_KEY = "gsk_..."      # optional; omit for offline mode
+.venv\Scripts\python main.py      # then open http://127.0.0.1:8000/#/ask
+```
+
+The code is in [app/nl2sql/](app/nl2sql/), and the 59 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
 
 ## Schema at a glance
 
@@ -138,8 +191,9 @@ The mock data uses a fixed seed, so every run produces the same dataset: 16 fict
 | [06_demo.sql](06_demo.sql) | Scripted live demo: constraint violations, trigger cascade, indexing, SQL injection (ends in `ROLLBACK`) |
 | [run_all.ps1](run_all.ps1) | One-command rebuild |
 | [app/main.py](app/main.py) | FastAPI REST API (parameterized queries only, except the sandboxed injection demo) |
+| [app/nl2sql/](app/nl2sql/) | Ask PlaceIQ: knowledge base, BM25 retriever, guards and AST validator, free-LLM client, relational-algebra translator, pipeline |
 | [app/static/](app/static/) | Front-end: plain HTML, CSS and JavaScript, no build step |
-| [tests/](tests/) | 91 pytest tests against the real database: constraints, triggers, queries, concurrency, performance, security, API |
+| [tests/](tests/) | 150 pytest tests (91 core + 59 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
 | [deliverables/](deliverables/) | Project report, presentation (.pptx), understanding guide, testing report, demo runbook (each with a PDF), demo video, diagrams |
 
 ## Tests
