@@ -1,175 +1,175 @@
 1
-00:00:01,658 --> 00:00:07,161
+00:00:01,658 --> 00:00:08,690
 PlaceIQ: a campus-placement database where PostgreSQL itself enforces the placement policy.
 
 2
-00:00:10,024 --> 00:00:16,328
+00:00:11,833 --> 00:00:18,137
 The project in two phases: first the database, then an AI analyst on top of it.
 
 3
-00:00:16,330 --> 00:00:22,367
+00:00:18,139 --> 00:00:24,176
 It starts with one big spreadsheet. Because facts are copied across rows, it suffers anomalies.
 
 4
-00:00:22,369 --> 00:00:29,340
+00:00:24,178 --> 00:00:31,149
 Insert: a new job can’t be recorded until someone applies. Delete: remove one student and a job vanishes.
 
 5
-00:00:29,342 --> 00:00:33,367
+00:00:31,286 --> 00:00:38,382
 So each of the 15 placement rules became a database rule: CHECK, UNIQUE, foreign keys, EXCLUDE or a trigger.
 
 6
-00:00:33,367 --> 00:00:36,583
+00:00:38,662 --> 00:00:42,517
 A CGPA of 11? A CHECK constraint refuses it.
 
 7
-00:00:36,584 --> 00:00:41,689
+00:00:42,798 --> 00:00:47,903
 Applying below a job’s cut-off? A trigger checks four tables and refuses it.
 
 8
-00:00:41,691 --> 00:00:52,553
+00:00:47,905 --> 00:00:58,767
 Next, normalization: split the sheet until every fact lives in exactly one place.
 
 9
-00:00:52,555 --> 00:00:56,859
+00:00:58,769 --> 00:01:03,705
 Every table ends in BCNF; the full design has 22 tables.
 
 10
-00:00:56,861 --> 00:01:02,665
+00:01:03,987 --> 00:01:09,791
 The EER model: students apply to jobs, interview in rounds and receive offers.
 
 11
-00:01:02,667 --> 00:01:06,685
+00:01:10,039 --> 00:01:14,496
 The schema grew one reason at a time: from 1 sheet to 22 tables.
 
 12
-00:01:06,688 --> 00:01:10,421
+00:01:14,779 --> 00:01:18,634
 1NF: the skills list moves into its own table.
 
 13
-00:01:10,422 --> 00:01:15,154
+00:01:18,915 --> 00:01:25,938
 2NF: the sheet dissolves into students, companies, jobs, rounds, applications and interviews.
 
 14
-00:01:15,155 --> 00:01:19,183
+00:01:26,219 --> 00:01:31,205
 3NF: Program and Eligibility split out of chains of dependencies.
 
 15
-00:01:19,184 --> 00:01:22,905
+00:01:31,486 --> 00:01:35,308
 BCNF: every determinant is a key, and nothing is lost.
 
 16
-00:01:22,906 --> 00:01:27,636
+00:01:35,589 --> 00:01:41,915
 The EER model adds people, job subtypes, cycles, skills and offers: 19 tables.
 
 17
-00:01:27,637 --> 00:01:31,668
+00:01:42,196 --> 00:01:47,528
 Sponsors and an audit trail complete it: 22 tables, all in BCNF.
 
 18
-00:01:31,669 --> 00:01:36,473
+00:01:47,809 --> 00:01:52,613
 On top: views, triggers, a read-only role, the API and the AI.
 
 19
-00:01:36,476 --> 00:01:39,316
+00:01:52,718 --> 00:01:58,459
 Speed: on 600,000 rows, reading every row takes 72.8 ms…
 
 20
-00:01:39,318 --> 00:01:41,951
+00:01:58,741 --> 00:02:02,208
 …a composite index takes 0.16 ms…
 
 21
-00:01:41,953 --> 00:01:46,686
+00:02:02,490 --> 00:02:08,326
 …and a partial index takes 0.08 ms while being 25 times smaller.
 
 22
-00:01:46,688 --> 00:01:50,933
+00:02:08,608 --> 00:02:14,820
 The hardest rule: one accepted offer per student. Two clicks at the same instant can both pass a check.
 
 23
-00:01:50,934 --> 00:01:55,480
+00:02:15,101 --> 00:02:20,958
 A row lock makes the second wait, then refuses it. A test proves it with two real connections.
 
 24
-00:01:57,008 --> 00:02:00,508
+00:02:22,766 --> 00:02:26,266
 Now the real application, running on PostgreSQL.
 
 25
-00:02:02,784 --> 00:02:08,287
+00:02:28,672 --> 00:02:34,670
 The dashboard: placement rate, offers and CTC by sector, straight from SQL views.
 
 26
-00:02:10,497 --> 00:02:15,346
+00:02:37,160 --> 00:02:42,009
 A student applies to a job whose deadline has passed…
 
 27
-00:02:15,348 --> 00:02:20,350
+00:02:42,011 --> 00:02:47,013
 …and the trigger refuses it, inside the database, whatever app sends the request.
 
 28
-00:02:22,359 --> 00:02:27,313
+00:02:49,022 --> 00:02:53,976
 The injection lab: one malicious input, sent to an unsafe and a safe query.
 
 29
-00:02:27,314 --> 00:02:31,946
+00:02:54,152 --> 00:02:58,784
 Text pasted into SQL leaks all 180 students…
 
 30
-00:02:31,948 --> 00:02:35,149
+00:02:58,786 --> 00:03:01,987
 …while the parameterised query returns 0 rows.
 
 31
-00:02:36,693 --> 00:02:40,694
+00:03:03,614 --> 00:03:08,099
 Phase 2: an AI analyst that answers questions in plain English.
 
 32
-00:02:42,669 --> 00:02:48,146
+00:03:10,354 --> 00:03:15,831
 An executive types a question in plain English…
 
 33
-00:02:48,148 --> 00:02:54,081
+00:03:15,833 --> 00:03:21,766
 …and gets a plain answer, a chart that fits the result, and suggested follow-up questions.
 
 34
-00:02:54,082 --> 00:02:59,015
+00:03:21,767 --> 00:03:27,376
 The SQL the AI wrote, checked node by node by the validator before it ran.
 
 35
-00:02:59,016 --> 00:03:03,450
+00:03:27,657 --> 00:03:32,091
 The same query in relational algebra.
 
 36
-00:03:03,451 --> 00:03:10,322
+00:03:32,092 --> 00:03:38,963
 Every step: input guard, RAG search for context, generation, validation, sandboxed run.
 
 37
-00:03:10,323 --> 00:03:15,047
+00:03:38,964 --> 00:03:43,688
 Now let’s try to break it with a prompt injection.
 
 38
-00:03:15,049 --> 00:03:19,550
+00:03:43,690 --> 00:03:48,191
 Blocked at the input guard: it never reaches the AI model.
 
 39
-00:03:23,353 --> 00:03:28,246
+00:03:51,994 --> 00:04:00,180
 What if the AI itself is fooled into writing a DELETE? The SQL validator finds it, even hidden inside a WITH clause.
 
 40
-00:03:28,249 --> 00:03:34,582
+00:04:00,463 --> 00:04:07,116
 And if the validator had a bug, the database role still can’t write. Any one layer can fail; the next still holds.
 
 41
-00:03:34,584 --> 00:03:42,631
+00:04:07,398 --> 00:04:15,445
 Each choice has an alternative we turned down, and a reason, ready for a viva or an interview.
 
 42
-00:03:42,633 --> 00:03:48,938
+00:04:15,447 --> 00:04:21,805
 What went wrong: each problem was caught by a test, a screenshot or a live run, then fixed and re-checked.
 
 43
-00:03:48,940 --> 00:03:58,628
+00:04:22,087 --> 00:04:31,775
 Finally, every unit of the DBMS course became a working part of PlaceIQ.
 
 44
-00:04:00,375 --> 00:04:06,379
+00:04:33,522 --> 00:04:39,526
 PlaceIQ: the rulebook lives in the database. Thank you.
