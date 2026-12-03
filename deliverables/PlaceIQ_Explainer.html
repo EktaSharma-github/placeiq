@@ -1,0 +1,503 @@
+<title>PlaceIQ Explained</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a class presentation and an interview walkthrough of a database project
+   IDEA a weather-desk briefing: one navy field, a hot-to-cool scale marks safe vs refused
+   PICTURE the journey of one executive question through seven defence stations, drawn as a route
+   COLOUR navy ground #0b1433, ink #eef1ff; blue #3b4fd8, teal #4fc1c6, yellow #f7e463, red #e8452c
+   TYPE Red Hat Display 800 + Red Hat Text, Red Hat Mono for SQL
+   LAYOUT laptop: title + figures across the top, route full width beneath; phone: route turns vertical */
+:root{color-scheme:dark;--bg:#0b1433;--bg2:#101c45;--panel:#14224f;--line:#26366e;--ink:#eef1ff;--mute:#a7b1d6;--blue:#5468ff;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--grn:#5fd08a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(36px,5.2vw,56px);font-weight:800}
+h2{font-size:clamp(26px,3.2vw,36px);font-weight:800;margin-bottom:10px}
+h3{font-size:18px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px}
+a{color:var(--teal)}
+code,pre,.mono{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:14px}
+code{background:#1b2a5e;padding:1px 6px;border-radius:5px}
+pre{background:#070e26;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;line-height:1.55;margin:0}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--bg2)}
+.lede{font-size:18px;color:var(--mute);max-width:68ch}
+.hero{padding-top:calc(env(safe-area-inset-top,0px) + 2.6rem);margin-top:calc(-1*env(safe-area-inset-top,0px));background:radial-gradient(1200px 500px at 85% -10%,#1d2f7a 0,transparent 60%),var(--bg)}
+.hero-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fig-n{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fig-n b{display:block;font:800 28px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.fig-n span{color:var(--mute);font-size:13px}
+.route{position:relative;height:300px;margin-top:28px;background:#0a1230;border:1px solid var(--line);border-radius:16px}
+.route>svg{position:absolute;inset:0;width:100%;height:100%}
+.route text{font-family:"Red Hat Text",sans-serif;font-size:14px;paint-order:stroke;stroke:#0a1230;stroke-width:4px}
+.route .t-b{font-weight:700;fill:var(--ink)}
+.route .t-s{fill:var(--mute);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;color:var(--mute);font-size:13px}
+.legend i{display:inline-block;width:22px;height:5px;border-radius:3px;vertical-align:middle;margin-right:6px}
+nav.toc{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-block:1px solid var(--line);padding-block:10px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.toc-in{max-width:1240px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.toc a{flex:none;padding:6px 12px;border-radius:999px;color:var(--mute);text-decoration:none;font-size:14px;font-weight:500}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid #1d2b5c;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.t-decl{background:#1f3a8a;color:#c8d3ff}.t-trig{background:#5b2416;color:#ffc6b8}.t-view{background:#11484b;color:#bff4f5}.t-txn{background:#5a4f12;color:#fff3a6}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.step{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:12px;padding:14px}
+.step:nth-child(2){border-top-color:var(--teal)}.step:nth-child(3){border-top-color:var(--yel)}.step:nth-child(4){border-top-color:var(--grn)}
+.step h3{font-size:22px}
+.step small{color:var(--mute);display:block;margin-bottom:8px}
+.rel{font-family:"Red Hat Mono",monospace;font-size:13px;line-height:1.5;margin:4px 0;overflow-wrap:anywhere}
+.rel u{text-decoration-color:var(--yel);text-underline-offset:3px}
+.anom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.anom div{border-left:3px solid var(--red);padding:4px 0 4px 14px}
+.clusters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.cl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.cl h3{font-size:15px;color:var(--teal)}
+.cl ul{list-style:none;margin:0;padding:0}
+.cl li{font-family:"Red Hat Mono",monospace;font-size:13px;padding:3px 0;overflow-wrap:anywhere}
+.cl li b{color:var(--yel);font-weight:500}
+.ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.op{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.op b{font:800 26px/1 "Red Hat Display",sans-serif;color:var(--yel)}
+.op div{font-weight:700;margin-top:6px}
+.op small{color:var(--mute);display:block;font-family:"Red Hat Mono",monospace;font-size:12.5px}
+.bars{display:grid;gap:14px;margin-top:8px}
+.bar-row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) max-content;gap:12px;align-items:center}
+.bar-track{height:26px;background:#0a1230;border-radius:6px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px}
+.bar-row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.flow{list-style:none;margin:0;padding:0;counter-reset:f;display:grid;gap:10px}
+.flow li{counter-increment:f;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.flow li::before{content:counter(f);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);font:800 15px "Red Hat Display",sans-serif}
+.flow.hot li::before{background:var(--red)}
+.layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.layer{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+.layer em{font-style:normal;font:800 13px "Red Hat Display",sans-serif;color:var(--bg);background:var(--yel);border-radius:6px;padding:2px 7px}
+.layer h3{margin-top:8px;font-size:16px}
+.layer p{color:var(--mute);font-size:14px;margin:0}
+.versus{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.vs{border-radius:12px;padding:16px;border:1px solid var(--line)}
+.vs.bad{background:#2a1220;border-color:#5e2232}.vs.good{background:#0f2c2a;border-color:#1d5b55}
+.vs b.big{display:block;font:800 44px/1 "Red Hat Display",sans-serif;margin:6px 0}
+.qa details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:8px}
+.qa summary{cursor:pointer;font-weight:700}
+.qa details p{margin:10px 0 2px;color:#d7dcf5}
+.pitch{font-size:clamp(19px,2vw,23px);line-height:1.5;font-family:"Red Hat Display",sans-serif;font-weight:500;border-left:4px solid var(--yel);padding-left:18px;max-width:62ch}
+.bul li{margin-bottom:8px}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+pre.mermaid{background:#f4f6ff;color:#111;border-radius:12px}
+.foot{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:900px){.hero-top,.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.steps,.anom,.versus{grid-template-columns:minmax(0,1fr)}.route{height:620px}.bar-row{grid-template-columns:minmax(0,1fr) max-content}.bar-track{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid #1d2b5c}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12.5px;flex:none}}
+</style>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <div>
+        <h1>PlaceIQ: the placement rulebook lives in the database</h1>
+        <p class="lede" style="margin-top:14px">A PostgreSQL system for campus recruitment where the database itself refuses rule-breaking data, with a REST API, a web UI, and an AI analyst that answers executives' questions in plain English without ever being able to change a row.</p>
+      </div>
+      <div class="figs">
+        <div class="fig-n"><b>22</b><span>tables, all in BCNF</span></div>
+        <div class="fig-n"><b>15</b><span>business rules enforced in the DB</span></div>
+        <div class="fig-n"><b>900×</b><span>faster with a partial index</span></div>
+        <div class="fig-n"><b>150</b><span>automated tests</span></div>
+      </div>
+    </div>
+    <div class="route" id="route" role="img" aria-label="Path of an executive's question through seven defence layers to an answer"></div>
+    <div class="legend"><span><i style="background:var(--teal)"></i>safe path to an answer</span><span><i style="background:var(--red)"></i>refused at this station</span><span>The journey of one question in Ask PlaceIQ, the AI text-to-SQL feature</span></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="toc-in">
+  <a href="#problem">Problem</a><a href="#rules">Business rules</a><a href="#er">ER diagram</a><a href="#norm">Dependencies &amp; normalization</a><a href="#schema">Relational schema</a><a href="#algebra">Relational algebra</a><a href="#index">Indexing &amp; optimization</a><a href="#triggers">Triggers &amp; transactions</a><a href="#api">REST API</a><a href="#security">Security</a><a href="#ai">Text-to-SQL &amp; RAG</a><a href="#interview">For interviews</a>
+</div></nav>
+
+<section class="band" id="problem"><div class="wrap two">
+  <div>
+    <h2>The problem: a spreadsheet can't say no</h2>
+    <p class="lede">The placement committee tracked recruitment in one sheet: a row per student, per company, per interview round. Company details repeated on every row, and nothing stopped an ineligible student from applying or a placed student from interviewing again.</p>
+    <p>PlaceIQ splits that sheet into 22 normalized tables and turns every committee rule into a constraint, trigger or view. The front-end is a thin client: when the database rejects something, the UI shows PostgreSQL's own message and the trigger that raised it.</p>
+  </div>
+  <div class="panel">
+    <h3>Three anomalies, shown live from the sheet</h3>
+    <div class="anom" style="grid-template-columns:minmax(0,1fr)">
+      <div><b>Update.</b> A company moves its HQ: every applicant's every row must change. Miss one and the data contradicts itself.</div>
+      <div><b>Insertion.</b> A new job can't be recorded until someone applies, because roll number is part of the key.</div>
+      <div><b>Deletion.</b> Delete the only applicant and the job's pay, cut-off and rounds vanish with them.</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="rules"><div class="wrap">
+  <h2>Business rules become database rules</h2>
+  <p class="lede">Each rule is enforced by the cheapest mechanism that can see enough data: a CHECK sees one row, a foreign key sees two tables, and a trigger can see any number of them.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>#</th><th>Rule</th><th>Enforced by</th><th>How</th></tr></thead>
+    <tbody id="rules-body"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="er"><div class="wrap two">
+  <div>
+    <h2>The EER model</h2>
+    <p class="lede">Built in Elmasri–Navathe notation, using every EER construct the course covers.</p>
+    <ul class="bul">
+      <li><b>Overlapping specialization:</b> a Person can be a Student, Recruiter, Committee member and Alumnus at the same time (a student can sit on the committee).</li>
+      <li><b>Disjoint, total specialization:</b> each Job is exactly one of Internship or Full-time. Disjointness comes from a discriminator column with a composite FK; totality from a deferred constraint trigger.</li>
+      <li><b>Weak entity:</b> an Interview round exists only within its job, keyed by (job_id, round_no).</li>
+      <li><b>Aggregation:</b> an Application (a relationship) is itself evaluated in Interview rounds.</li>
+      <li><b>Category (union type):</b> a Sponsor is a Company <i>or</i> an Alumnus.</li>
+    </ul>
+    <p class="mute small">Mapping to tables used one table per subclass sharing the superclass key, and surrogate IDENTITY keys, with the natural keys kept as UNIQUE.</p>
+  </div>
+  <pre class="mermaid">erDiagram
+    PROGRAM ||--o{ STUDENT : enrolls
+    PERSON ||--o| STUDENT : is_a
+    PERSON ||--o| RECRUITER : is_a
+    PERSON ||--o| ALUMNUS : is_a
+    SPONSOR |o--o| COMPANY : category
+    SPONSOR |o--o| ALUMNUS : category
+    COMPANY ||--o{ RECRUITER : employs
+    COMPANY ||--o{ JOB_ROLE : offers
+    PLACEMENT_CYCLE ||--o{ JOB_ROLE : contains
+    JOB_ROLE ||--o| INTERNSHIP_ROLE : "is_a (d)"
+    JOB_ROLE ||--o| FULLTIME_ROLE : "is_a (d)"
+    JOB_ROLE ||--o{ ELIGIBILITY : "open to"
+    STUDENT ||--o{ APPLICATION : submits
+    JOB_ROLE ||--o{ APPLICATION : receives
+    JOB_ROLE ||--|{ INTERVIEW_ROUND : "has (weak)"
+    APPLICATION ||--o{ INTERVIEW : "evaluated in"
+    APPLICATION ||--o| OFFER : "results in"</pre>
+</div></section>
+
+<section class="band alt" id="norm"><div class="wrap">
+  <h2>Functional dependencies and normalization to BCNF</h2>
+  <p class="lede">Let J = (company, cycle, job_title), the natural identifier of a job. These dependencies hold in the spreadsheet, and each normal form removes one kind of bad dependency.</p>
+  <div class="two" style="margin-bottom:22px">
+    <div class="panel"><h3>Functional dependencies</h3><div class="scroll"><table><tbody id="fd-body"></tbody></table></div></div>
+    <div class="panel">
+      <h3>Why the result is correct</h3>
+      <p><b>Lossless:</b> every split was on an FD X → Y into (X ∪ Y) and (R − Y), with X a key of the first part. Heath's theorem guarantees the natural join gives back exactly the original.</p>
+      <p><b>Dependency-preserving:</b> FD1–FD9 can each be checked inside a single table.</p>
+      <p><b>The 3NF-vs-BCNF trap:</b> a rule like "each recruiter interviews for one job" gives Panel(student, job, recruiter) with recruiter → job. That is 3NF (job is prime) but not BCNF, and decomposing it loses a dependency. The business didn't need that rule, so the schema stays BCNF with nothing given up.</p>
+      <p class="mute small" style="margin:0">Derived values like placement status are never stored; a view computes them, so they can't disagree with the offers.</p>
+    </div>
+  </div>
+  <div class="steps" id="nf-steps"></div>
+</div></section>
+
+<section class="band" id="schema"><div class="wrap">
+  <h2>The relational schema: 22 tables, 5 groups</h2>
+  <p class="lede">Primary keys in <span style="color:var(--yel)">yellow</span>. Foreign-key columns get their own B-tree index, because PostgreSQL indexes primary and unique keys automatically but not foreign keys.</p>
+  <div class="clusters" id="clusters"></div>
+</div></section>
+
+<section class="band alt" id="algebra"><div class="wrap">
+  <h2>Relational algebra: every query, two notations</h2>
+  <p class="lede">The five showcase queries are annotated with algebra, and the AI assistant translates every SQL query it writes into algebra automatically by walking the parsed syntax tree.</p>
+  <div class="ops" id="ops"></div>
+  <div class="two" style="margin-top:22px">
+    <div class="panel">
+      <h3>Q2 · Relational division: who holds every required skill?</h3>
+      <pre>Qualified(student, skill) =
+  π student,skill (σ proficiency ≥ min (StudentSkill ⋈ JobRequiredSkill₂₅))
+
+Result = Qualified ÷ π skill (σ job_id = 25 (JobRequiredSkill))</pre>
+      <p class="small" style="margin-top:10px">SQL has no ÷ operator, so it is written as a double negation: "there is no required skill the student does not have" (two nested NOT EXISTS). The tests cross-check it against division by counting.</p>
+    </div>
+    <div class="panel">
+      <h3>Generated by Ask PlaceIQ for "Which sectors hired the most students?"</h3>
+      <pre>τ students_hired DESC (
+ π sector, students_hired (
+  γ sector; COUNT(*) → students_hired (
+   σ o.status = 'ACCEPTED' (
+    ρ o(offer) ⋈ d.job_id = o.job_id ρ d(v_job_details)))))</pre>
+      <p class="small" style="margin-top:10px">Read inside out: join, select, group, project, sort. That is also roughly the order in which the executor runs it.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="index"><div class="wrap two">
+  <div>
+    <h2>Indexing and query optimization</h2>
+    <p class="lede">On a 600,000-row application archive: count the open applications for one job.</p>
+    <div class="bars" id="bars"></div>
+    <p class="small mute" style="margin-top:10px">Bar length is on a log scale; times from <code>EXPLAIN ANALYZE</code> in 06_demo.sql.</p>
+    <div class="versus" style="margin-top:18px">
+      <div class="vs good" style="background:var(--panel);border-color:var(--line)"><span class="mute small">Composite index (job_id, status)</span><b class="big">4,488 KB</b></div>
+      <div class="vs good"><span class="mute small">Partial index, open rows only (~4%)</span><b class="big">176 KB</b></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>What the optimizer taught us</h3>
+    <ul class="bul">
+      <li><b>Composite index order matters.</b> (job_id, status) can seek on job_id. A query filtering only on status can't use the leading column, so it reads 4,383 blocks instead of 3.</li>
+      <li><b>Partial indexes</b> store only the rows queries ask about. 25× smaller than the full index, and faster.</li>
+      <li><b>Small tables prefer a sequential scan.</b> On the live 1,200-row tables the planner rightly ignores indexes, because reading a few pages beats random index lookups. That is why the demo builds a large archive first.</li>
+      <li><b>Index foreign keys.</b> Every join and every ON DELETE check on the parent otherwise scans the child table.</li>
+      <li><b>Every AI answer shows its plan.</b> Ask PlaceIQ runs <code>EXPLAIN (FORMAT JSON)</code> before executing, and shows the estimated cost, the plan tree and which indexes were chosen.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band alt" id="triggers"><div class="wrap two">
+  <div>
+    <h2>Triggers and transactions: the one-offer policy</h2>
+    <p class="lede">At most one accepted offer per student per cycle. When a student accepts, one transaction does everything below, or nothing.</p>
+    <ol class="flow" id="cascade"></ol>
+  </div>
+  <div class="panel">
+    <h3>Concurrency: two acceptances at once</h3>
+    <p>Two offers for the same student accepted in two sessions could both pass a naive check. <code>sp_accept_offer</code> takes row locks with <code>SELECT … FOR UPDATE</code> in a fixed order (student first, then offers), so the second session waits, then sees the first acceptance and is refused. No double placement, and no deadlock.</p>
+    <h3 style="margin-top:16px">Eligibility on apply (trigger T1)</h3>
+    <p style="margin:0">A CHECK sees only the row being inserted. The eligibility rule needs student, eligibility, job and offer, so it is a BEFORE INSERT trigger: program allowed, CGPA ≥ cut-off, backlogs ≤ limit, before the deadline, not opted out, not already placed.</p>
+  </div>
+</div></section>
+
+<section class="band" id="api"><div class="wrap two">
+  <div>
+    <h2>The REST API</h2>
+    <p class="lede">FastAPI over psycopg 3. Every query with user input uses bound parameters, and business rules stay in the database, so the API forwards PostgreSQL's error, SQLSTATE and the name of the trigger that refused the request.</p>
+    <p>Integrity violations (SQLSTATE class 23) map to HTTP 409, other database errors to 400, an unreachable database to 503, and the rate limit to 429. Swagger documentation is generated at <code>/docs</code>.</p>
+  </div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Method</th><th>Endpoint</th><th>What it does</th></tr></thead>
+    <tbody id="api-body"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band alt" id="security"><div class="wrap">
+  <h2>Security: defence in depth</h2>
+  <p class="lede">The injection lab runs the same student search two ways against the live database.</p>
+  <div class="versus" style="margin-bottom:26px">
+    <div class="vs bad"><span class="small">String concatenation, input <code>x' OR '1'='1</code></span><b class="big" style="color:#ff9b88">180 rows</b><span class="small mute">every student leaked</span></div>
+    <div class="vs good"><span class="small">Bound parameter <code>$1</code>, same input</span><b class="big" style="color:var(--grn)">0 rows</b><span class="small mute">input is data, never parsed as SQL</span></div>
+  </div>
+  <h3 style="font-size:22px;margin-bottom:12px">Seven layers protect the AI assistant, because model output is untrusted input</h3>
+  <div class="layers" id="layers"></div>
+</div></section>
+
+<section class="band" id="ai"><div class="wrap">
+  <h2>Ask PlaceIQ: text-to-SQL with retrieval</h2>
+  <p class="lede">An executive types "Which sector pays the most?" and gets a plain-English answer, a chart picked to fit the result, the SQL, its relational algebra and the query plan, plus suggested follow-up questions.</p>
+  <div class="two">
+    <div class="panel">
+      <h3>RAG: what the model is given</h3>
+      <p>Before calling the model, a BM25 retriever searches a small knowledge base:</p>
+      <ul class="bul">
+        <li><b>Schema documents</b> for the relevant tables and views: meaning, columns, joins. These double as the validator's allow-list.</li>
+        <li><b>A business glossary</b> that maps executive words to SQL ("placed" = accepted an offer; "package" = ctc_lpa).</li>
+        <li><b>26 verified question→SQL pairs</b> as few-shot examples. The test suite runs every one, so none can silently break when the schema changes.</li>
+      </ul>
+      <p class="small mute" style="margin:0">BM25 instead of embeddings: the corpus is tiny and domain-specific, and every match is explainable (the UI shows which words matched). Upgrade path: pgvector, behind the same interface.</p>
+    </div>
+    <div class="panel">
+      <h3>Free AI, or none at all</h3>
+      <p>One small client (Python standard library, no SDK) speaks the OpenAI-compatible protocol, so it works with Groq (Llama 3.3 70B), Google Gemini, OpenRouter's free models, or Ollama running locally.</p>
+      <p><b>Offline mode</b> needs no key or internet: questions are matched to the verified queries, paraphrases included ("best paying sector" → average CTC by sector). If the match isn't confident, it refuses instead of answering a different question.</p>
+      <p style="margin:0"><b>Self-correction:</b> if the model's SQL fails with a fixable error, such as a wrong column name, the error goes back to the model once. Security refusals are never retried.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="interview"><div class="wrap">
+  <h2>Explaining it in an interview</h2>
+  <p class="pitch">"I built a campus-placement database where the placement policy is enforced by PostgreSQL itself: constraints, triggers and row-locking transactions. Then I added an AI analyst that turns plain-English questions into SQL, and I treated the model's output as untrusted input, with seven layers between it and the data."</p>
+  <div class="two" style="margin-top:26px">
+    <div>
+      <h3>Resume bullets</h3>
+      <ul class="bul">
+        <li>Designed a 22-table BCNF PostgreSQL schema from an EER model, enforcing 15 business rules with constraints, triggers and an <code>EXCLUDE</code> constraint.</li>
+        <li>Cut query time from 72.8 ms to 0.08 ms on 600k rows with a partial index 25× smaller than the composite alternative, verified with <code>EXPLAIN ANALYZE</code>.</li>
+        <li>Built a text-to-SQL assistant with BM25 retrieval over schema docs and verified examples, running on free LLMs or fully offline.</li>
+        <li>Secured LLM-generated SQL with AST validation (sqlglot), a column-level-privileged read-only role, and statement timeouts; covered by 150 automated tests.</li>
+      </ul>
+      <h3 style="margin-top:20px">A 5-minute class demo</h3>
+      <ol class="flow" id="demo"></ol>
+    </div>
+    <div class="qa">
+      <h3>Questions you'll likely get</h3>
+      <div id="qa"></div>
+    </div>
+  </div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">PlaceIQ · Fundamentals of Database Systems course project · PostgreSQL 15+, FastAPI, sqlglot · All company and person names in the dataset are fictional.</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+const RULES = [
+  ['BR-1','Every student belongs to exactly one program','decl','NOT NULL foreign key'],
+  ['BR-2','Roll number and email are unique','decl','UNIQUE (alternate keys)'],
+  ['BR-3','CGPA is between 0 and 10','decl','CHECK'],
+  ['BR-4','A job is an internship or full-time, never both or neither','trig','Discriminator + composite FK (disjoint); deferred constraint trigger (total)'],
+  ['BR-5','The recruiter who posts a job works for that company','decl','Composite FK (posted_by, company_id)'],
+  ['BR-6','A student applies to a job at most once','decl','UNIQUE (student_id, job_id)'],
+  ['BR-7','Interviews only in rounds of the job applied to','decl','Two composite FKs sharing job_id'],
+  ['BR-8','No overlapping interview slots for a student','decl','EXCLUDE USING gist on a time range'],
+  ['BR-9','An offer needs an application, at most one each','decl','FK + UNIQUE'],
+  ['BR-10','responded_at is set iff the offer was accepted or declined','decl','CHECK'],
+  ['BR-11','Apply only if eligible: program, CGPA, backlogs, deadline, not opted out','trig','BEFORE INSERT trigger across 4 tables'],
+  ['BR-12','One-offer policy: accepting withdraws all other open applications','txn','Trigger + locking transaction'],
+  ['BR-13','A sponsor is a company or an alumnus','decl','Discriminator + composite FK (union type)'],
+  ['BR-14','"Placed" is derived from offers, never typed in','view','View v_placement_status'],
+  ['BR-15','A student holding an offer cannot be deleted','decl','ON DELETE RESTRICT blocks the cascade'],
+];
+const TAG = {decl:['Declarative','t-decl'],trig:['Trigger','t-trig'],txn:['Transaction','t-txn'],view:['View','t-view']};
+$('rules-body').innerHTML = RULES.map(([id,r,k,how]) => `<tr><td data-l="Rule" class="mono">${id}</td><td data-l="">${r}</td><td data-l="Enforced by"><span class="tag ${TAG[k][1]}">${TAG[k][0]}</span></td><td data-l="How" class="small">${how}</td></tr>`).join('');
+
+const FDS = [['FD1','roll_no → name, email, prog_code, cgpa'],['FD2','email → roll_no'],['FD3','prog_code → prog_name'],['FD4','company → sector, hq_city'],['FD5','J → role_type, pay'],['FD6','J, prog_code → min_cgpa'],['FD7','J, round_no → round_type'],['FD8','roll_no, J → app_status'],['FD9','roll_no, J, round_no → slot, result'],['MVD','roll_no →→ skills']];
+$('fd-body').innerHTML = FDS.map(([a,b]) => `<tr><td class="mono" style="color:var(--yel)">${a}</td><td class="mono">${b}</td></tr>`).join('');
+
+const NF = [
+  ['1NF','Atomic values','"Python, SQL, R" is not atomic. Skills become their own relation (isolating the MVD, which also gives 4NF).',['<u>roll_no, skill</u>','Sheet(<u>roll_no, J, round_no</u>, …17 columns)']],
+  ['2NF','No partial dependencies','Attributes that depend on part of the key move out with that part.',['Student(<u>roll_no</u>, …)','Company(<u>company</u>, sector, hq_city)','Job(<u>J</u>, role_type, pay)','Round(<u>J, round_no</u>, round_type)','Interview(<u>roll_no, J, round_no</u>, slot, result)']],
+  ['3NF','No transitive dependencies','roll_no → prog_code → prog_name, and (J, prog_code) → min_cgpa.',['Program(<u>prog_code</u>, prog_name)','Eligibility(<u>J, prog_code</u>, min_cgpa)']],
+  ['BCNF','Every determinant is a key','Checked relation by relation. Student has two candidate keys (roll_no, email); both are superkeys, so BCNF holds.',['All relations ✓','then: surrogate keys, EER subtypes']],
+];
+$('nf-steps').innerHTML = NF.map(([n,t,d,rels]) => `<div class="step"><h3>${n}</h3><small>${t}</small><p class="small">${d}</p>${rels.map(r => `<div class="rel">${r}</div>`).join('')}</div>`).join('');
+
+const CLUSTERS = [
+  ['Reference', ['<b>program_id</b> program','<b>cycle_id</b> placement_cycle','<b>skill_id</b> skill']],
+  ['People (overlapping)', ['<b>person_id</b> person','<b>person_id</b> student → program','<b>person_id</b> committee_member','<b>person_id</b> recruiter → company','<b>person_id</b> alumnus → program']],
+  ['Sponsors (union type)', ['<b>sponsor_id</b> sponsor','<b>company_id</b> company → sponsor','<b>sponsorship_id</b> sponsorship → sponsor, cycle']],
+  ['Jobs (disjoint, total)', ['<b>job_id</b> job_role → company, cycle, recruiter','<b>job_id</b> internship_role','<b>job_id</b> fulltime_role','<b>job_id, program_id</b> eligibility','<b>job_id, skill_id</b> job_required_skill','<b>student_id, skill_id</b> student_skill']],
+  ['Pipeline', ['<b>application_id</b> application (student, job) UNIQUE','<b>job_id, round_no</b> interview_round (weak)','<b>student_id, job_id, round_no</b> interview','<b>offer_id</b> offer → application','<b>log_id</b> placement_log (audit)']],
+];
+$('clusters').innerHTML = CLUSTERS.map(([h,items]) => `<div class="cl"><h3>${h}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`).join('');
+
+const OPS = [['σ','Selection','WHERE'],['π','Projection','SELECT cols'],['⋈','Join','JOIN … ON'],['⟕','Left outer join','LEFT JOIN'],['γ','Grouping','GROUP BY + agg'],['τ','Sort','ORDER BY'],['ρ','Rename','AS alias'],['÷','Division','NOT EXISTS ×2']];
+$('ops').innerHTML = OPS.map(([s,n,q]) => `<div class="op"><b>${s}</b><div>${n}</div><small>${q}</small></div>`).join('');
+
+const BARS = [['Sequential scan',72.8,'var(--red)'],['Composite index',0.16,'var(--yel)'],['Partial index',0.08,'var(--teal)']];
+const lg = v => Math.log10(v * 100) / Math.log10(72.8 * 100);
+$('bars').innerHTML = BARS.map(([n,v,c]) => `<div class="bar-row"><span>${n}</span><div class="bar-track"><div class="bar-fill" style="width:${(lg(v)*100).toFixed(1)}%;background:${c}"></div></div><b>${v} ms</b></div>`).join('');
+
+const CASCADE = [
+  '<b>CALL sp_accept_offer(id)</b> locks the student and their offers in a fixed order.',
+  'The guard trigger refuses if another offer in this cycle is already accepted.',
+  'The offer becomes ACCEPTED and responded_at is set (BR-10 CHECK).',
+  'The cascade trigger auto-declines the student\'s other pending offers in the cycle.',
+  'It withdraws every open application and frees booked interview slots.',
+  'It writes each step to placement_log. Any failure rolls back all of it.',
+];
+$('cascade').innerHTML = CASCADE.map(s => `<li><span>${s}</span></li>`).join('');
+
+const API = [
+  ['POST','/api/ask','Plain-English question → answer, SQL, algebra, chart, plan'],
+  ['GET','/api/summary','Dashboard KPIs for a cycle'],
+  ['GET','/api/students/{roll}','Profile, applications, interviews, skills'],
+  ['POST','/api/applications','Apply (eligibility trigger decides)'],
+  ['POST','/api/offers','Make an offer (needs a live application)'],
+  ['POST','/api/offers/{id}/accept','sp_accept_offer + one-offer cascade'],
+  ['POST','/api/queries/{id}/run','Run a showcase query read-only'],
+  ['GET','/api/security/search','Injection lab: unsafe vs safe'],
+  ['GET','/api/ask/audit','Every AI question, answered or blocked'],
+];
+$('api-body').innerHTML = API.map(([m,p,d]) => `<tr><td data-l="Method"><span class="tag ${m==='POST'?'t-txn':'t-view'}">${m}</span></td><td data-l="Endpoint" class="mono" style="overflow-wrap:anywhere">${p}</td><td data-l="" class="small">${d}</td></tr>`).join('');
+
+const LAYERS = [
+  ['Input guard','Prompt injection ("ignore previous instructions"), write intent ("delete all offers") and personal-data requests are refused before reaching the model.'],
+  ['Fenced prompt','The question goes inside <question> tags as data. The model may only answer with one SELECT, as JSON.'],
+  ['AST validator','sqlglot parses the SQL: one statement, read-only nodes only (catches DELETE hidden in a CTE, SELECT INTO, FOR UPDATE), allow-listed tables, no email/phone, safe functions only.'],
+  ['Least-privilege role','Runs as placeiq_analyst: SELECT-only, with a column-level GRANT that leaves out email and phone.'],
+  ['Read-only sandbox','READ ONLY transaction, 3-second statement timeout, 500-row cap, always rolled back.'],
+  ['Rate limit + audit','12 questions per minute per client; every question and every refusal is logged.'],
+  ['Safe output','Results are escaped in the browser, CSV cells are guarded against formula injection, and the summarizer is told rows are data.'],
+];
+$('layers').innerHTML = LAYERS.map(([h,p],i) => `<div class="layer"><em>L${i+1}</em><h3>${h}</h3><p>${p.replace(/</g,'&lt;')}</p></div>`).join('');
+
+const DEMO = [
+  'Students page: apply a 6.9-CGPA student to an 8.0 cut-off job. The trigger refuses, and the UI names it.',
+  'Accept an offer and watch the cascade decline the rest, live in the audit log.',
+  'SQL analytics: run Q2 (division) and show its relational algebra.',
+  'Injection lab: the same input leaks 180 rows unsafely, 0 safely.',
+  'Ask PlaceIQ: ask "Which sector pays the most?", then click "Try to break it" and show which layer stops each attack.',
+];
+$('demo').innerHTML = DEMO.map(s => `<li><span>${s}</span></li>`).join('');
+
+const QA = [
+  ['Why enforce rules in the database instead of the API?','Because every client (UI, scripts, a future mobile app, a bulk import) goes through the database. Rules in the API can be bypassed; rules in the database can\'t. The 1,200 seeded applications were loaded through the triggers, so every row has passed every rule.'],
+  ['Why is a trigger needed for eligibility?','A CHECK constraint can only see the row being inserted. Eligibility needs the student\'s CGPA, the job\'s cut-off, the deadline and existing offers, which live in four tables.'],
+  ['How do you prevent two offers being accepted at the same time?','Row-level locks with SELECT … FOR UPDATE in a fixed order, so the second transaction waits, then sees the first acceptance. A fixed lock order prevents deadlocks. The tests run this with two real connections.'],
+  ['Is your schema really in BCNF? What about 3NF vs BCNF?','Every determinant is a candidate key, checked relation by relation. The trap is a dependency like recruiter → job inside Panel(student, job, recruiter): 3NF but not BCNF, and decomposing it loses a dependency. We avoided it because the business doesn\'t need that rule.'],
+  ['Why didn\'t the index help on your real tables?','With about 1,200 rows the whole table fits in a few pages, so a sequential scan is cheaper than random index lookups. The optimizer chose correctly. Indexes pay off at scale, which the 600k-row archive shows.'],
+  ['How do you stop the AI from running DROP TABLE?','Seven independent layers. Even if a prompt injection fooled the model, the AST validator rejects any non-SELECT node, and even if the validator had a bug, the role has no write privileges and the transaction is read-only. A test scripts a "jailbroken" model to prove it.'],
+  ['Why RAG for text-to-SQL?','The model doesn\'t know this schema or the business vocabulary. Retrieval gives it only the relevant tables, the glossary ("placed" means an accepted offer) and verified examples, which is more accurate and cheaper than sending everything.'],
+  ['What would you do with more time?','pgvector embeddings for retrieval, row-level security per user role, caching of common answers in a materialized view, and evaluating accuracy on a larger labelled question set.'],
+];
+$('qa').innerHTML = QA.map(([q,a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+
+/* ---- hero route ---- */
+const route = $('route');
+const ST = [
+  ['Question','plain English',0],
+  ['Input guard','injection, write intent',1],
+  ['Retrieve (RAG)','schema, glossary, examples',0],
+  ['LLM writes SQL','Groq / Gemini / offline',0],
+  ['AST validator','sqlglot allow-list',1],
+  ['Sandboxed run','read-only role, 3 s',1],
+  ['Answer + chart','SQL, algebra, plan',0],
+];
+const draw = () => {
+  const W = route.clientWidth, H = route.clientHeight, vertical = W < 600;
+  const n = ST.length;
+  let pts, svg = '';
+  if (!vertical) {
+    const L = 70, R = 70, y = H * 0.56;
+    pts = ST.map((s,i) => [L + i * (W - L - R) / (n - 1), y]);
+  } else {
+    const T = 40, B = 40, x = 44;
+    pts = ST.map((s,i) => [x, T + i * (H - T - B) / (n - 1)]);
+  }
+  const path = pts.map((p,i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  // refusal branches
+  ST.forEach((s,i) => {
+    if (!s[2] || vertical) return;
+    const [x,y] = pts[i];
+    const ex = vertical ? x + 70 : x, ey = vertical ? y + 26 : H - 40;
+    const d = vertical ? `M${x},${y} C${x + 30},${y} ${x + 40},${ey} ${ex},${ey}` : `M${x},${y} L${x},${y + 30} Q${x},${ey} ${x + 22},${ey}`;
+    svg += `<path d="${d}" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 9"/>`;
+    const tx = vertical ? ex + 8 : x + 30;
+    svg += `<text x="${tx}" y="${ey + 5}" class="t-s" style="fill:#ff9b88">refused</text>`;
+  });
+  svg += `<path d="${path}" fill="none" stroke="var(--teal)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+  svg += `<path d="${path}" fill="none" stroke="#0a1230" stroke-width="2" stroke-dasharray="1 14" stroke-linecap="round"/>`;
+  ST.forEach((s,i) => {
+    const [x,y] = pts[i];
+    const end = i === 0 || i === n - 1;
+    const c = s[2] ? 'var(--yel)' : (end ? 'var(--ink)' : 'var(--teal)');
+    svg += `<circle cx="${x}" cy="${y}" r="${end ? 13 : 11}" fill="#0a1230" stroke="${c}" stroke-width="5"/>`;
+    if (s[2]) svg += `<text x="${x}" y="${y + 4.5}" text-anchor="middle" style="font:800 11px 'Red Hat Display';fill:var(--yel);stroke:none">L</text>`;
+    if (!vertical) {
+      const ty = i % 2 === 0 ? y - 58 : y - 104;      // two staggered rows above the line
+      svg += `<text x="${x}" y="${ty + 14}" text-anchor="middle" class="t-b">${s[0]}</text><text x="${x}" y="${ty + 32}" text-anchor="middle" class="t-s">${s[1]}</text>`;
+    } else {
+      svg += `<text x="${x + 26}" y="${y - 4}" class="t-b">${s[0]}</text><text x="${x + 26}" y="${y + 14}" class="t-s">${s[1]}</text>`;
+      if (s[2]) svg += `<text x="${x + 26}" y="${y + 32}" class="t-s" style="fill:#ff9b88">can refuse here</text>`;
+    }
+  });
+  if (!vertical) svg += `<text x="${W - 20}" y="${H - 16}" text-anchor="end" class="t-s">Four more layers sit around the route: fenced prompt, rate limit, audit, safe output</text>`;
+  route.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${svg}</svg>`;
+};
+const routeObserver = new ResizeObserver(draw);
+routeObserver.observe(route);
+}
+</script>
