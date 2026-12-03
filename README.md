@@ -111,7 +111,7 @@ $env:LLM_MODEL = "openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free"   # op
 
 Full start-up steps are in [Run it](#run-it).
 
-The code is in [app/nl2sql/](app/nl2sql/), and the 60 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
+The code is in [app/nl2sql/](app/nl2sql/), and the 61 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
 
 ## Schema at a glance
 
@@ -253,14 +253,14 @@ The mock data uses a fixed seed, so every run produces the same dataset: 16 fict
 | [app/main.py](app/main.py) | FastAPI REST API (parameterized queries only, except the sandboxed injection demo) |
 | [app/nl2sql/](app/nl2sql/) | Ask PlaceIQ: knowledge base, BM25 retriever, guards and AST validator, free-LLM client, relational-algebra translator, pipeline |
 | [app/static/](app/static/) | Front-end: plain HTML, CSS and JavaScript, no build step |
-| [tests/](tests/) | 151 pytest tests (91 core + 60 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
+| [tests/](tests/) | 152 pytest tests (91 core + 61 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
 | [deliverables/](deliverables/) | Project report, presentation (.pptx), understanding guide, testing report, demo runbook (each with a PDF), demo video, diagrams |
 
 ## Tests
 
 ```powershell
 app\.venv\Scripts\pip install -r tests\requirements.txt
-app\.venv\Scripts\python -m pytest tests -v      # rebuilds the database, runs all 151 tests, restores the seed
+app\.venv\Scripts\python -m pytest tests -v      # rebuilds the database, runs all 152 tests, restores the seed
 ```
 
 Each test runs in a rolled-back transaction. The suite covers every business rule, cross-checks the queries (for example relational division against division-by-counting), runs a two-connection concurrency test, and measures indexes with `EXPLAIN ANALYZE`.

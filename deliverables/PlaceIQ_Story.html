@@ -210,7 +210,7 @@ footer{font-size:14px;color:var(--mute)}
       <div><b>15</b><span>placement rules the database enforces</span></div>
       <div><b>22</b><span>tables, all in BCNF</span></div>
       <div><b>7</b><span>security layers around the AI</span></div>
-      <div><b>151</b><span>automated tests, all passing</span></div>
+      <div><b>152</b><span>automated tests, all passing</span></div>
     </div>
   </div>
   <nav class="route" aria-label="The build, chapter by chapter">
@@ -496,7 +496,7 @@ footer{font-size:14px;color:var(--mute)}
 <section class="band alt" id="proof"><div class="wrap two">
   <div>
     <div class="chap-h"><em>Both phases · Proof and outputs</em></div>
-    <h2>151 automated tests check every rule</h2>
+    <h2>152 automated tests check every rule</h2>
     <p>A <button class="term" data-d="A small program that runs part of the system and checks the result is what we expect. Re-run after every change, it catches anything that breaks.">test</button> is a small program that tries something and checks the outcome. The suite rebuilds the database, runs each test inside a transaction that is rolled back afterwards, and covers every business rule.</p>
     <p class="small">The AI tests need no internet: the model is replaced by scripted replies, including a "jailbroken" one and one that misspells a column so the self-correction path runs.</p>
     <div id="tests"></div>
@@ -807,7 +807,7 @@ const BUGS = [
 $('bug-rows').innerHTML = BUGS.map(r=>`<tr><td data-l="What happened">${esc(r[0])}</td><td data-l="Why">${esc(r[1])}</td><td data-l="Fix">${esc(r[2])}</td></tr>`).join('');
 
 /* ---- tests ---- */
-const TESTS = [['AI assistant',60],['Constraints',20],['Triggers',16],['API',11],['Schema',10],['Data',9],['Queries',9],['Security',9],['Transactions',4],['Performance',3]];
+const TESTS = [['AI assistant',61],['Constraints',20],['Triggers',16],['API',11],['Schema',10],['Data',9],['Queries',9],['Security',9],['Transactions',4],['Performance',3]];
 $('tests').innerHTML = TESTS.map(([n,c])=>`<div class="bar"><span>${n}</span><div class="track"><i style="width:${c/60*100}%"></i></div><b>${c}</b></div>`).join('');
 
 /* ---- course units ---- */

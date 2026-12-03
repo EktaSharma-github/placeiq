@@ -208,6 +208,15 @@ def validate_sql(raw_sql: str) -> Validation:
             return v
     check("Only safe functions", True, "aggregates, maths, text and date functions only")
 
+    # PostgreSQL sorts NULLs FIRST in DESC order, so "highest average CTC" could be topped by a group whose
+    # average is NULL (no salary data). Unless the query asks for NULLS FIRST, put missing values last.
+    descending = [o for o in tree.find_all(exp.Ordered) if o.args.get("desc")]
+    if descending and not re.search(r"\bnulls\s+first\b", sql, re.I):
+        for o in descending:
+            o.set("nulls_first", False)
+        v.sql = tree.sql(dialect="postgres")
+        check("Missing values sort last", True, "DESC sorts use NULLS LAST, so an empty value never ranks first")
+
     v.ok = True
     return v
 

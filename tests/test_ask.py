@@ -129,6 +129,18 @@ def test_every_verified_example_passes_validator():
         assert v.ok, f"{ex['question']}: {v.error}"
 
 
+def test_desc_sorts_put_missing_values_last(db):
+    """TC-ASK-26 | Accuracy | a DESC sort gets NULLS LAST, so a group with no data never ranks "highest"; an explicit NULLS FIRST is kept"""
+    sql = ("SELECT s, avg(v) AS a FROM (VALUES ('no data', NULL::numeric), ('consulting', 32.75)) AS t(s, v) "
+           "GROUP BY s ORDER BY a DESC LIMIT 1")
+    v = validate_sql(sql)
+    assert v.ok, v.error
+    assert "DESC NULLS LAST" in v.sql
+    assert db.execute(v.sql).fetchone()["s"] == "consulting"
+    assert db.execute(sql).fetchone()["s"] == "no data"          # what PostgreSQL does without the fix
+    kept = validate_sql("SELECT a FROM (VALUES (1)) AS t(a) ORDER BY a DESC NULLS FIRST")
+    assert kept.ok and "NULLS FIRST" in kept.sql
+
 # ---------------------------------------------------------------- layer 4: database sandbox
 
 def test_analyst_role_column_privilege(db):
