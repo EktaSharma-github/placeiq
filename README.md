@@ -109,10 +109,7 @@ $env:OPENROUTER_API_KEY = "sk-or-..."
 $env:LLM_MODEL = "openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free"   # optional
 ```
 
-```powershell
-$env:GROQ_API_KEY = "gsk_..."      # optional; omit for offline mode
-.venv\Scripts\python main.py      # then open http://127.0.0.1:8000/#/ask
-```
+Full start-up steps are in [Run it](#run-it).
 
 The code is in [app/nl2sql/](app/nl2sql/), and the 60 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
 
@@ -156,33 +153,89 @@ The full EER description, mapping steps, normalization proof and the business-ru
 
 ## Run it
 
-Requires PostgreSQL 15 or later (developed on 18).
+You need **PostgreSQL 15 or later** (developed on 18) and **Python 3.10 or later**. The commands below are for Windows PowerShell; macOS / Linux equivalents follow.
+
+### 1. Get the code
 
 ```powershell
-# Windows: from this folder. Creates the 'placeiq' database if missing.
-.\run_all.ps1 -Password <your-postgres-password>
+git clone https://github.com/EktaSharma-github/placeiq.git
+cd placeiq
+```
 
-psql -U postgres -h localhost -d placeiq -f 05_queries.sql   # the 5 queries
+Already cloned? Run `git checkout main` and `git pull` instead.
+
+### 2. Build the database
+
+From the project folder (not `app`):
+
+```powershell
+.\run_all.ps1 -Password <your-postgres-password>
+```
+
+This creates the `placeiq` database if it is missing, then rebuilds the schema, the views, triggers and the read-only `placeiq_analyst` role, and loads the mock data. It is safe to run again at any time: it always starts from scratch. If `psql.exe` is not in the default place, add `-Psql "C:\path\to\psql.exe"`.
+
+Optional, in `psql`:
+
+```powershell
+psql -U postgres -h localhost -d placeiq -f 05_queries.sql   # the 5 showcase queries
 psql -U postgres -h localhost -d placeiq -f 06_demo.sql      # live demo (rolls back)
 ```
 
-Start the web UI (Python 3.10 or later):
+### 3. Install the web app (first time, and after each pull)
 
 ```powershell
 cd app
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python main.py          # open http://127.0.0.1:8000
 ```
 
-The app reads the standard `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables. It binds to `127.0.0.1` only, because it contains a deliberately vulnerable endpoint used for teaching.
+### 4. Start the dashboard
 
-On macOS / Linux:
+```powershell
+$env:PGPASSWORD = "<your-postgres-password>"
+$env:OPENROUTER_API_KEY = "sk-or-..."     # optional: turns on the AI assistant
+.venv\Scripts\python main.py
+```
+
+Then open:
+
+| Page | URL |
+|---|---|
+| Dashboard | <http://127.0.0.1:8000> |
+| Ask PlaceIQ (AI assistant) | <http://127.0.0.1:8000/#/ask>, or **Ask PlaceIQ** in the side menu |
+| REST API docs (Swagger) | <http://127.0.0.1:8000/docs> |
+
+Stop it with **Ctrl+C**.
+
+- **No AI key?** Leave out `OPENROUTER_API_KEY` and the assistant runs in offline mode: it answers the 26 verified questions and paraphrases of them, with no internet. Good as a backup for a classroom demo. Groq, Gemini and Ollama work too (see [Ask PlaceIQ](#ask-placeiq-text-to-sql-for-executives)).
+- **Get a free OpenRouter key** at <https://openrouter.ai/keys> (no card needed). Never commit it or paste it anywhere public.
+- **`$env:` settings last only for that PowerShell window.** Set them again in a new window.
+- The app reads the standard `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables (defaults: `localhost`, `5432`, `placeiq`, `postgres`, `postgres`), and `PORT` for the web port (default 8000). It binds to `127.0.0.1` only, because it contains a deliberately vulnerable endpoint used for teaching.
+
+### On macOS / Linux
 
 ```bash
 createdb placeiq
 for f in 02_ddl.sql 03_logic.sql 04_data.sql; do psql -d placeiq -v ON_ERROR_STOP=1 -f "$f"; done
+
+cd app
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+export PGPASSWORD='<your-postgres-password>'
+export OPENROUTER_API_KEY='sk-or-...'     # optional
+.venv/bin/python main.py                  # open http://127.0.0.1:8000
 ```
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `relation "v_job_details" does not exist` or `permission denied` in Ask PlaceIQ | The database is from an older version. Run `run_all.ps1` again (step 2) |
+| `password authentication failed` | Set `$env:PGPASSWORD` to your PostgreSQL password before `main.py` |
+| `ModuleNotFoundError: sqlglot` (or another module) | Run step 3 again: `.venv\Scripts\pip install -r requirements.txt` |
+| Port 8000 already in use | An older copy is still running: close that window, or set `$env:PORT = "8001"` |
+| Ask PlaceIQ says the AI model could not be reached | Free models are sometimes busy: ask again. Check the key, or remove it to use offline mode |
+| Answers take 20–50 seconds | Normal for free models. Repeated questions come from the cache instantly, so ask your demo questions once beforehand |
 
 The mock data uses a fixed seed, so every run produces the same dataset: 16 fictional companies, 180 students, about 1,200 applications, about 1,050 interviews and 96 offers. It is loaded **through** the triggers in a single transaction, so every row has passed every rule.
 
@@ -207,7 +260,7 @@ The mock data uses a fixed seed, so every run produces the same dataset: 16 fict
 
 ```powershell
 app\.venv\Scripts\pip install -r tests\requirements.txt
-app\.venv\Scripts\python -m pytest tests -v      # rebuilds the database, runs 91 tests, restores the seed
+app\.venv\Scripts\python -m pytest tests -v      # rebuilds the database, runs all 151 tests, restores the seed
 ```
 
 Each test runs in a rolled-back transaction. The suite covers every business rule, cross-checks the queries (for example relational division against division-by-counting), runs a two-connection concurrency test, and measures indexes with `EXPLAIN ANALYZE`.
