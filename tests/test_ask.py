@@ -290,9 +290,82 @@ def test_provider_resolution(monkeypatch):
     assert llm.resolve_config().provider == "gemini"
     monkeypatch.setenv("GROQ_API_KEY", "q")
     cfg = llm.resolve_config()
-    assert (cfg.provider, cfg.model) == ("groq", "llama-3.3-70b-versatile")
+    assert (cfg.provider, cfg.models[0]) == ("groq", "openai/gpt-oss-120b")
+    assert [c.provider for c in cfg.chain] == ["groq", "gemini"]            # Gemini is the fallback
+    monkeypatch.setenv("GROQ_MODEL", "my-model")
+    assert llm.resolve_config().model == "my-model"                        # per-provider override
+    monkeypatch.setenv("LLM_PROVIDER", "gemini,groq")
+    assert [c.provider for c in llm.resolve_config().chain] == ["gemini", "groq"]
     monkeypatch.setenv("LLM_PROVIDER", "offline")
     assert llm.resolve_config().provider == "offline"
+
+
+def test_fallback_across_providers(monkeypatch):
+    """TC-ASK-27 | LLM | when one provider is rate-limited on every model, the next provider in the chain answers"""
+    seen = []
+
+    def server(answer):
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                seen.append((self.server.server_port, body["model"]))
+                code, out = ((200, {"choices": [{"message": {"content": '{"sql": "SELECT 2"}'}}]}) if answer
+                             else (429, {"error": {"message": "daily limit reached", "code": 429}}))
+                data = json.dumps(out).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+        srv = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv
+
+    busy, good = server(False), server(True)
+    try:
+        for var in ("LLM_PROVIDER", "LLM_MODEL", "OPENROUTER_API_KEY", "GROQ_MODEL", "GEMINI_MODEL"):
+            monkeypatch.delenv(var, raising=False)
+        monkeypatch.setattr(llm, "_ollama_running", lambda: False)
+        monkeypatch.setattr(llm, "_LAST_GOOD", {})
+        monkeypatch.setattr(llm, "_LAST_PROVIDER", [])
+        monkeypatch.setitem(llm.PROVIDERS, "groq", {**llm.PROVIDERS["groq"],
+                            "url": f"http://127.0.0.1:{busy.server_port}/v1/chat/completions"})
+        monkeypatch.setitem(llm.PROVIDERS, "gemini", {**llm.PROVIDERS["gemini"],
+                            "url": f"http://127.0.0.1:{good.server_port}/v1/chat/completions"})
+        monkeypatch.setenv("GROQ_API_KEY", "q")
+        monkeypatch.setenv("GEMINI_API_KEY", "g")
+        cfg = llm.resolve_config()
+        assert llm.parse_json(llm.chat(cfg, [{"role": "user", "content": "hi"}])) == {"sql": "SELECT 2"}
+        groq_models = len(llm.PROVIDERS["groq"]["model"].split(","))
+        assert [port for port, _ in seen] == [busy.server_port] * groq_models + [good.server_port]
+        assert cfg.answered_by == "gemini" and cfg.label.startswith("gemini · ")
+        assert llm.resolve_config().label.startswith("gemini · ")          # remembered for the next question
+
+        monkeypatch.setitem(llm.PROVIDERS, "gemini", llm.PROVIDERS["groq"])  # now both are busy
+        with pytest.raises(llm.LLMError, match="every provider failed"):
+            llm.chat(llm.resolve_config(), [{"role": "user", "content": "x"}])
+    finally:
+        busy.shutdown()
+        good.shutdown()
+
+
+def test_offline_fallback_when_every_provider_fails(monkeypatch):
+    """TC-ASK-28 | LLM | if every AI provider fails, a question close to a verified query is still answered offline"""
+    monkeypatch.setattr(llm, "resolve_config", lambda: llm.LLMConfig("groq", "m", "http://mock", "k", True))
+    calls = []
+
+    def down(cfg, messages, **kw):
+        calls.append(1)
+        raise llm.LLMError("every provider failed (groq: daily limit)")
+    monkeypatch.setattr(llm, "chat", down)
+    res = AskService(main.connect).ask(EXAMPLES[0]["question"])
+    assert res["status"] == "answered" and res["mode"] == "offline"
+    assert "daily limit" in res["fallback_reason"] and res["row_count"] > 0
+    assert len(calls) == 1                                                  # no wasted summary call
+    res = AskService(main.connect).ask("Will it rain tomorrow?")
+    assert res["status"] == "cannot_answer" and res["mode"] == "offline"
 
 
 # ---------------------------------------------------------------- presentation helpers

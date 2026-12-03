@@ -92,26 +92,33 @@ question ─▶ input guard ─▶ retrieve context (RAG) ─▶ LLM writes SQL 
 
 **Free AI, or no AI at all.** All supported providers use the OpenAI-compatible protocol, so a single client (Python standard library, no SDK) works with each of them:
 
-| Provider | Cost | Set |
-|---|---|---|
-| Groq (Llama 3.3 70B), recommended | free API key from console.groq.com | `GROQ_API_KEY` |
-| Google Gemini (2.5 Flash) | free key from aistudio.google.com | `GEMINI_API_KEY` |
-| OpenRouter (`:free` models) | free key from openrouter.ai, no card needed | `OPENROUTER_API_KEY` (tries 4 free models in turn) |
-| Ollama | runs locally, no key, no internet | `LLM_PROVIDER=ollama` |
-| **Offline mode** (default) | nothing | no key needed |
+| Provider | Cost | Key | Default models, tried in order (override with) |
+|---|---|---|---|
+| Groq, recommended (fastest) | free key from console.groq.com | `GROQ_API_KEY` | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3-32b`, `llama-3.3-70b-versatile` (`GROQ_MODEL`) |
+| Google Gemini | free key from aistudio.google.com | `GEMINI_API_KEY` | `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview` (`GEMINI_MODEL`) |
+| OpenRouter (`:free` models) | free key from openrouter.ai, no card needed | `OPENROUTER_API_KEY` | `openrouter/free`, then Nemotron 3 Ultra and Gemma 4 (`OPENROUTER_MODEL`) |
+| Ollama | runs locally, no key, no internet | none (used when it is running) | `qwen2.5-coder:7b`, `qwen3:8b`, `llama3.1:8b` (`OLLAMA_MODEL`) |
+| **Offline mode** | nothing | none | the 26 verified queries |
 
-Without a key, the app runs in **offline mode**: questions are matched against the 26 verified queries by BM25, which also accepts paraphrases ("best paying sector" matches "average CTC by sector"). A question it can't match confidently is refused, never answered with the wrong query, so a classroom demo works with no internet. `LLM_MODEL` overrides the default model.
+**Fallback across providers.** Set as many keys as you like. The assistant builds a chain from every provider that has a key, in the order Groq, Gemini, OpenRouter, Ollama. Inside each provider it tries that provider's models in turn; if all of them are rate-limited (429), retired (404) or down, it moves to the next provider. It remembers which provider and model last worked and starts there next time, and the provider chip in the app shows who answered. If every provider fails (for example, all daily free limits are used up), the question still goes to **offline mode**, and the answer is marked "AI unavailable · verified query". So two free keys (Groq and Gemini) plus offline mode make a demo very hard to break.
 
-**Using OpenRouter's free models.** OpenRouter adds and retires `:free` models often, and each one has its own small rate limit. So `LLM_MODEL` takes a comma-separated list: the client tries the models in order, skips any that is retired (404) or rate-limited (429), and remembers the one that worked, so later questions go to it first. With no `LLM_MODEL`, it tries `openrouter/free` (OpenRouter's router, which picks any free model that is up), then Nemotron 3 Ultra, Gemma 4 31B and Gemma 4 26B. This list was checked live in December 2026, when `openrouter/free` and Nemotron 3 Ultra both answered the test questions correctly. If these have been retired, pick current ones at <https://openrouter.ai/models?q=free>.
+To pick the order yourself, set `LLM_PROVIDER` to a comma-separated list, e.g. `gemini,groq`; `LLM_PROVIDER=offline` turns the AI off. Each `<NAME>_MODEL` variable takes a comma-separated list of models. `LLM_MODEL` still works when only one provider is in use.
+
+The default model names are the free models these providers offered in late 2026. Providers rename and retire free models often; if one has gone, the client simply skips it, but you can check the current lists at console.groq.com/docs/models, ai.google.dev/gemini-api/docs/models and openrouter.ai/models?q=free.
+
+Without any key, the app runs in **offline mode**: questions are matched against the 26 verified queries by BM25, which also accepts paraphrases ("best paying sector" matches "average CTC by sector"). A question it can't match confidently is refused, never answered with the wrong query, so a classroom demo works with no internet.
+
+**About OpenRouter's free models.** OpenRouter adds and retires `:free` models often, and each one has its own small rate limit (50 requests a day per account without credit). `openrouter/free` is OpenRouter's router, which picks any free model that is up; it and Nemotron 3 Ultra both answered the test questions correctly in December 2026.
 
 ```powershell
-$env:OPENROUTER_API_KEY = "sk-or-..."
-$env:LLM_MODEL = "openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free"   # optional
+$env:GROQ_API_KEY = "gsk_..."             # first choice
+$env:GEMINI_API_KEY = "AIza..."           # fallback
+$env:OPENROUTER_API_KEY = "sk-or-..."     # second fallback (optional)
 ```
 
 Full start-up steps are in [Run it](#run-it).
 
-The code is in [app/nl2sql/](app/nl2sql/), and the 61 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
+The code is in [app/nl2sql/](app/nl2sql/), and the 63 tests are in [tests/test_ask.py](tests/test_ask.py). They need no internet: the model is replaced by scripted replies, for example a "jailbroken" `DROP TABLE` that the validator must stop, and a wrong column name that the model must fix.
 
 ## Schema at a glance
 
@@ -207,7 +214,7 @@ Then open:
 
 Stop it with **Ctrl+C**.
 
-- **No AI key?** Leave out `OPENROUTER_API_KEY` and the assistant runs in offline mode: it answers the 26 verified questions and paraphrases of them, with no internet. Good as a backup for a classroom demo. Groq, Gemini and Ollama work too (see [Ask PlaceIQ](#ask-placeiq-text-to-sql-for-executives)).
+- **No AI key?** Leave out the API keys and the assistant runs in offline mode: it answers the 26 verified questions and paraphrases of them, with no internet. Good as a backup for a classroom demo. Groq and Gemini keys can be added too, and the assistant falls back from one to the next (see [Ask PlaceIQ](#ask-placeiq-text-to-sql-for-executives)).
 - **Get a free OpenRouter key** at <https://openrouter.ai/keys> (no card needed). Never commit it or paste it anywhere public.
 - **`$env:` settings last only for that PowerShell window.** Set them again in a new window.
 - The app reads the standard `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables (defaults: `localhost`, `5432`, `placeiq`, `postgres`, `postgres`), and `PORT` for the web port (default 8000). It binds to `127.0.0.1` only, because it contains a deliberately vulnerable endpoint used for teaching.
@@ -255,14 +262,14 @@ Dates follow the day you build the database: about half the jobs (summer and the
 | [app/main.py](app/main.py) | FastAPI REST API (parameterized queries only, except the sandboxed injection demo) |
 | [app/nl2sql/](app/nl2sql/) | Ask PlaceIQ: knowledge base, BM25 retriever, guards and AST validator, free-LLM client, relational-algebra translator, pipeline |
 | [app/static/](app/static/) | Front-end: plain HTML, CSS and JavaScript, no build step |
-| [tests/](tests/) | 152 pytest tests (91 core + 61 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
+| [tests/](tests/) | 154 pytest tests (91 core + 63 for the AI assistant) against the real database: constraints, triggers, queries, concurrency, performance, security, API |
 | [deliverables/](deliverables/) | Project report, presentation (.pptx), understanding guide, testing report, demo runbook (each with a PDF), demo video, diagrams |
 
 ## Tests
 
 ```powershell
 app\.venv\Scripts\pip install -r tests\requirements.txt
-app\.venv\Scripts\python -m pytest tests -v      # rebuilds the database, runs all 152 tests, restores the seed
+app\.venv\Scripts\python -m pytest tests -v      # rebuilds the database, runs all 154 tests, restores the seed
 ```
 
 Each test runs in a rolled-back transaction. The suite covers every business rule, cross-checks the queries (for example relational division against division-by-counting), runs a two-connection concurrency test, and measures indexes with `EXPLAIN ANALYZE`.

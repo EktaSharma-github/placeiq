@@ -182,7 +182,7 @@ function answerCard(entry) {
   const st = STATUS_INFO[r.status] || STATUS_INFO.error;
   const head = `<div class="ask-q"><div class="ask-q-text">${esc(r.question)}</div>
       <div class="ask-q-meta"><span class="pill ${st.tone}">${st.label}${r.blocked ? ` · ${esc(r.blocked.layer)}` : ''}</span>
-      ${r.mode ? `<span class="tag">${esc(MODE_INFO[r.mode] || r.mode)}</span>` : ''}
+      ${r.mode ? `<span class="tag">${esc(r.fallback_reason ? 'AI unavailable · verified query' : (MODE_INFO[r.mode] || r.mode))}</span>` : ''}
       ${r.confidence != null ? `<span class="tag">match ${Math.round(r.confidence * 100)}%</span>` : ''}
       <span class="muted small">${esc(r.total_ms)} ms</span></div></div>`;
 

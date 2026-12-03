@@ -4,25 +4,29 @@ A provider-agnostic client for FREE large language models.
 All four supported providers speak the OpenAI "chat completions" protocol,
 so one small client (standard library only, no SDK) covers them:
 
-  provider     free tier                         env var              default model
-  ---------    -------------------------------   ------------------   -------------------------------
-  groq         free API key, very fast           GROQ_API_KEY         llama-3.3-70b-versatile
-  gemini       free API key (Google AI Studio)   GEMINI_API_KEY       gemini-2.5-flash
-  openrouter   ":free" models                    OPENROUTER_API_KEY   a fallback list (below)
-  ollama       runs locally, no key, no internet (none)               qwen2.5-coder:7b
+  provider     what you need                          key env var          model env var
+  ---------    ------------------------------------   ------------------   ----------------
+  groq         free key, console.groq.com (fastest)   GROQ_API_KEY         GROQ_MODEL
+  gemini       free key, aistudio.google.com          GEMINI_API_KEY       GEMINI_MODEL
+  openrouter   free key, openrouter.ai (":free")      OPENROUTER_API_KEY   OPENROUTER_MODEL
+  ollama       installed locally, no key/internet     (none)               OLLAMA_MODEL
 
-Pick one with LLM_PROVIDER (otherwise the first provider with a key is used,
-then a running Ollama, then offline mode). Override the model with LLM_MODEL.
+FALLBACK ACROSS PROVIDERS. Every provider that has a key (and Ollama, if it
+is running) joins a chain, in the order above. A question goes to the first;
+if that provider fails (daily limit reached, key rejected, unreachable, every
+model retired) the next one answers. If they all fail, the service falls back
+to offline mode. LLM_PROVIDER narrows or reorders the chain, e.g.
+    LLM_PROVIDER=gemini,groq        only these two, Gemini first
+    LLM_PROVIDER=offline            no AI at all
 
-LLM_MODEL may be a comma-separated list. The client tries the models in
-order and moves to the next when one is retired (404), refuses the request
-(400 naming the model) or is rate-limited (429). This matters most for
-OpenRouter: its ":free" models come and go, and each has its own small
-rate limit, so a list keeps the assistant working when one disappears.
-Browse current free models at https://openrouter.ai/models?q=free and put
-your favourites first, e.g.
-    OPENROUTER_API_KEY=sk-or-...
-    LLM_MODEL=openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free
+FALLBACK ACROSS MODELS. Each provider has a list of models, tried in order:
+a model that is retired (404), refused (400 naming the model) or rate-limited
+(429) is skipped, and the one that worked is tried first next time. Free
+models change every few months, so the defaults below list current and older
+names; set <PROVIDER>_MODEL to your own comma-separated list to override.
+LLM_MODEL still works when LLM_PROVIDER names a single provider. Current
+model names: console.groq.com/docs/models, ai.google.dev/gemini-api/docs/models,
+openrouter.ai/models?q=free, ollama.com/library.
 
 Offline mode needs no AI at all: questions are matched against the verified
 examples in the knowledge base (see service.py). That keeps a classroom demo
@@ -35,28 +39,39 @@ import re
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 PROVIDERS = {
     "groq": {"url": "https://api.groq.com/openai/v1/chat/completions",
-             "key": "GROQ_API_KEY", "model": "llama-3.3-70b-versatile", "json_mode": True},
+             "key": "GROQ_API_KEY", "json_mode": True,
+             "model": ",".join([
+                 "openai/gpt-oss-120b",                 # strong at SQL, on Groq's free plan
+                 "openai/gpt-oss-20b",
+                 "qwen/qwen3-32b",
+                 "llama-3.3-70b-versatile",             # older default; skipped if retired
+             ])},
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-               "key": "GEMINI_API_KEY", "model": "gemini-2.5-flash", "json_mode": True},
-    # Free models are tried in this order (see the module docstring).
+               "key": "GEMINI_API_KEY", "json_mode": True,
+               "model": ",".join([
+                   "gemini-2.5-flash",
+                   "gemini-2.5-flash-lite",             # lower quality, larger free daily quota
+                   "gemini-3-flash-preview",
+               ])},
     "openrouter": {"url": "https://openrouter.ai/api/v1/chat/completions",
-                   "key": "OPENROUTER_API_KEY",
+                   "key": "OPENROUTER_API_KEY", "json_mode": False,
                    "model": ",".join([
-                       "openrouter/free",                          # OpenRouter's own router over free models
+                       "openrouter/free",                # OpenRouter's own router over free models
                        "nvidia/nemotron-3-ultra-550b-a55b:free",
                        "google/gemma-4-31b-it:free",
                        "google/gemma-4-26b-a4b-it:free",
                    ]),
-                   "json_mode": False,
                    # Optional attribution headers OpenRouter asks apps to send.
                    "headers": {"X-Title": "PlaceIQ", "HTTP-Referer": "http://127.0.0.1:8000"}},
     "ollama": {"url": os.getenv("OLLAMA_URL", "http://localhost:11434") + "/v1/chat/completions",
-               "key": None, "model": "qwen2.5-coder:7b", "json_mode": True},
+               "key": None, "json_mode": True,
+               "model": ",".join(["qwen2.5-coder:7b", "qwen3:8b", "llama3.1:8b"])},
 }
+DEFAULT_ORDER = ["groq", "gemini", "openrouter", "ollama"]
 
 
 class LLMError(Exception):
@@ -71,19 +86,28 @@ class LLMConfig:
     api_key: str = ""
     json_mode: bool = False
     used_model: str = ""   # the model that answered last (from a fallback list)
+    fallbacks: list["LLMConfig"] = field(default_factory=list)   # next providers in the chain
+    answered_by: str = ""  # the provider that answered last, when it was a fallback
 
     @property
     def models(self) -> list[str]:
         return [m.strip() for m in self.model.split(",") if m.strip()]
 
     @property
+    def chain(self) -> list["LLMConfig"]:
+        return [self] + self.fallbacks
+
+    @property
     def label(self) -> str:
         if self.provider == "offline":
             return "Offline (verified-query retrieval)"
-        models = self.models
-        shown = self.used_model or (models[0] if models else "")
+        current = next((c for c in self.chain if c.provider == self.answered_by), self)
+        models = current.models
+        shown = current.used_model or (models[0] if models else "")
         more = f" (+{len(models) - 1} fallback{'s' if len(models) > 2 else ''})" if len(models) > 1 else ""
-        return f"{self.provider} · {shown}{more}"
+        others = [c.provider for c in self.chain if c is not current]
+        then = f" · then {', '.join(others)}" if others else ""
+        return f"{current.provider} · {shown}{more}{then}"
 
 
 def _ollama_running() -> bool:
@@ -96,23 +120,32 @@ def _ollama_running() -> bool:
 
 
 def resolve_config() -> LLMConfig:
-    wanted = os.getenv("LLM_PROVIDER", "").strip().lower()
-    order = [wanted] if wanted else ["groq", "gemini", "openrouter", "ollama"]
-    for name in order:
-        if name == "offline":
-            break
+    """Build the provider chain from the environment (see the module docstring)."""
+    wanted = [n.strip().lower() for n in os.getenv("LLM_PROVIDER", "").split(",") if n.strip()]
+    if wanted[:1] == ["offline"]:
+        return LLMConfig("offline")
+    chain = []
+    for name in wanted or DEFAULT_ORDER:
         spec = PROVIDERS.get(name)
-        if spec is None:
+        if spec is None or any(c.provider == name for c in chain):
             continue
         key = os.getenv(spec["key"], "") if spec["key"] else ""
         if spec["key"] and not key:
             continue
-        if name == "ollama" and not wanted and not _ollama_running():
+        if name == "ollama" and name not in wanted and not _ollama_running():
             continue
-        cfg = LLMConfig(name, os.getenv("LLM_MODEL") or spec["model"], spec["url"], key, spec["json_mode"])
+        model = (os.getenv(f"{name.upper()}_MODEL")
+                 or (os.getenv("LLM_MODEL") if len(wanted) == 1 else None)
+                 or spec["model"])
+        cfg = LLMConfig(name, model, spec["url"], key, spec["json_mode"])
         cfg.used_model = _LAST_GOOD.get(name, "") if _LAST_GOOD.get(name) in cfg.models else ""
-        return cfg
-    return LLMConfig("offline")
+        chain.append(cfg)
+    if not chain:
+        return LLMConfig("offline")
+    head = chain[0]
+    head.fallbacks = chain[1:]
+    head.answered_by = _LAST_PROVIDER[0] if _LAST_PROVIDER and _LAST_PROVIDER[0] in {c.provider for c in chain} else ""
+    return head
 
 
 _FALLBACK_CODES = {404, 410, 429}
@@ -140,10 +173,30 @@ def _post(cfg: LLMConfig, model: str, messages, temperature, max_tokens, want_js
 
 def chat(cfg: LLMConfig, messages: list[dict], *, temperature: float = 0.0,
          max_tokens: int = 900, want_json: bool = True, timeout: float = 30.0) -> str:
-    """One chat-completion call. Walks the model list on retired / rate-limited
-    models, and retries the same model once on a transient 5xx."""
+    """One chat-completion call. Tries each provider in the chain in turn; within
+    a provider, walks its model list (see _chat_one)."""
     if cfg.provider == "offline":
         raise LLMError("offline mode has no model")
+    failures = []
+    for c in cfg.chain:
+        try:
+            out = _chat_one(c, messages, temperature=temperature, max_tokens=max_tokens,
+                            want_json=want_json, timeout=timeout)
+        except LLMError as e:
+            failures.append(f"{c.provider}: {e}")
+            continue
+        cfg.answered_by = c.provider if c is not cfg else ""
+        _LAST_PROVIDER[:] = [cfg.answered_by] if cfg.answered_by else []
+        return out
+    if len(failures) == 1:
+        raise LLMError(failures[0].split(": ", 1)[1])
+    raise LLMError("every provider failed (" + " | ".join(failures) + ")")
+
+
+def _chat_one(cfg: LLMConfig, messages: list[dict], *, temperature: float, max_tokens: int,
+              want_json: bool, timeout: float) -> str:
+    """One provider. Walks the model list on retired / rate-limited models, and
+    retries the same model once on a transient 5xx."""
     failures = []
     models = cfg.models or [cfg.model]
     # Start with the model that worked last time, so a dead first choice
@@ -185,6 +238,7 @@ def chat(cfg: LLMConfig, messages: list[dict], *, temperature: float = 0.0,
 # Remember the last working model per provider across requests (each request
 # builds a fresh LLMConfig from the environment).
 _LAST_GOOD: dict[str, str] = {}
+_LAST_PROVIDER: list[str] = []          # the fallback provider that answered last, if any
 
 
 def _remember(provider: str, model: str) -> None:

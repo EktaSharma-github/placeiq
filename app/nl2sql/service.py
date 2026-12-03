@@ -270,22 +270,25 @@ class AskService:
             raise llm.LLMError("the model did not return a JSON object")
         return out
 
-    def _offline(self, question: str) -> dict:
+    def _offline(self, question: str, ai_down: bool = False) -> dict:
         hits = INDEX.search(question, k=3, kind="example")
         if not hits:
             return {"sql": "", "cannot_answer": "No verified query is close to this question."}
         confidence, best = max(((INDEX.confidence(question, h), h) for h in hits), key=lambda p: p[0])
         if confidence < OFFLINE_MIN_CONFIDENCE:
+            why = ("The AI models can't be reached right now (free daily limits, or no internet), so the "
+                   "assistant is answering from its verified queries only. " if ai_down else
+                   "Offline mode can only answer questions close to its verified queries. ")
+            fix = ("Try again later, or add another free API key (see the README)." if ai_down else
+                   "Add a free API key (see the README) to ask anything.")
             return {"sql": "", "confidence": round(confidence, 2),
-                    "cannot_answer": "Offline mode can only answer questions close to its verified queries. "
-                                     f"The closest is: \"{best.doc.payload['question']}\". Add a free API key "
-                                     "(see the README) to ask anything."}
+                    "cannot_answer": f"{why}The closest is: \"{best.doc.payload['question']}\". {fix}"}
         ex = best.doc.payload
         return {"sql": ex["sql"], "chart": ex.get("chart"), "title": ex["question"],
                 "confidence": round(confidence, 2), "matched_example": ex["question"]}
 
-    def _summarise(self, cfg, question, columns, rows, chart) -> tuple[str, list[str], str]:
-        if cfg.provider != "offline" and rows:
+    def _summarise(self, cfg, question, columns, rows, chart, use_model=True) -> tuple[str, list[str], str]:
+        if use_model and cfg.provider != "offline" and rows:
             try:
                 payload = {"question": question, "columns": columns, "row_count": len(rows), "rows": rows[:25]}
                 out = llm.parse_json(llm.chat(cfg, [
@@ -344,9 +347,20 @@ class AskService:
                           f"matched verified query (confidence {gen.get('confidence', 0):.0%})"
                           if gen.get("sql") else "no close verified query", t0)
             else:
-                gen = self._generate(cfg, question, ctx, history)
-                result["mode"] = "llm"
-                trace.add("Generate SQL", "ok", f"{cfg.label}", t0)
+                try:
+                    gen = self._generate(cfg, question, ctx, history)
+                    result["mode"] = "llm"
+                    trace.add("Generate SQL", "ok", f"{cfg.label}", t0)
+                except llm.LLMError as e:
+                    # Every provider in the chain failed (daily limits, no internet...):
+                    # answer from the verified queries rather than not at all.
+                    trace.add("AI model", "error", str(e), t0)
+                    t0 = time.perf_counter()
+                    gen = self._offline(question, ai_down=True)
+                    result.update(mode="offline", fallback_reason=str(e))
+                    trace.add("Generate SQL", "ok" if gen.get("sql") else "skipped",
+                              f"offline fallback: matched verified query (confidence {gen.get('confidence', 0):.0%})"
+                              if gen.get("sql") else "offline fallback: no close verified query", t0)
 
             for key in ("confidence", "matched_example", "assumptions", "title"):
                 if gen.get(key):
@@ -410,7 +424,8 @@ class AskService:
             t0 = time.perf_counter()
             chart = choose_chart(data["columns"], data["rows"], gen.get("chart"))
             chart["title"] = gen.get("title") or question
-            answer, follow, how = self._summarise(cfg, question, data["columns"], data["rows"], chart)
+            answer, follow, how = self._summarise(cfg, question, data["columns"], data["rows"], chart,
+                                                  use_model=result["mode"] in ("llm", "cache"))
             trace.add("Summarise", "ok", "plain-English answer by the model" if how == "model"
                       else "plain-English answer from a template (no model needed)", t0)
 
