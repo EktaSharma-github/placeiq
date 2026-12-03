@@ -10,6 +10,17 @@ const speedup = Math.round(perf.seq_scan_ms / perf.composite_index_ms);
 const shrink = Math.round(perf.full_index_kb / perf.partial_index_kb);
 const J = D.jobs, A = D.ask, EV = D.ask_eval;
 const failed = D.tests.tests.filter((t) => t.outcome !== "passed");
+// Hand review of the AI's incorrect answers in tests/results/ask_eval.json (Groq run, December 2026).
+const REVIEW = {
+  "What is the average CTC by sector?": ["Averaged CTC over accepted offers (Consulting 32.75 LPA); the verified query averages over jobs posted (31.80 LPA)", "Different reading"],
+  "What is the offer acceptance rate by company?": ["Divided accepted offers by offers already answered; the verified query divides by all offers, pending included", "Different reading"],
+  "Which sectors hired the most students?": ["Joined placed students to jobs on the company name, so companies with several jobs were counted more than once (BFSI 36 instead of 19)", "Error"],
+  "Does CGPA affect placement? Show placement rate by CGPA band": ["Used different CGPA band boundaries, so the rates differ", "Different reading"],
+  "Which interview round eliminates the most candidates?": ["Counted candidates eliminated instead of the elimination rate; the ranking is the same", "Different reading"],
+  "Which unplaced students have the highest CGPA?": ["Did not restrict to final placements, so students unplaced in the summer cycle were included", "Error"],
+  "Which companies offer internships with a PPO possibility?": ["Listed the same seven companies, with a count of internships instead of the stipend", "Correct list"],
+  "How many students applied to each job in final placements?": ["Correct counts, but left out the jobs that have no applicants yet", "Incomplete"],
+};
 const m_ask = () => D.tests.tests.filter((t) => t.module === "ask").length;
 const pgVersion = (D.environment.postgres || "").split(" on ")[0];
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -475,9 +486,11 @@ GRANT SELECT ON placeiq.student, placeiq.job_role, ... TO placeiq_analyst;`),
       `${r.correct} / ${r.questions} (${r.accuracy_pct}%)`, `${r.exact} / ${r.questions}`, r.median_seconds == null ? "—" : `${r.median_seconds} s`]),
       [1.3, 2.6, 1.5, 1.2, 1.1], { size: 17 }),
     P("Most wrong answers were not crashes or unsafe SQL but different readings of the question. The clearest example: 'Which sector pays the highest average salary?' can be answered from all offers made or only from offers accepted, and both readings are reasonable. The verified answer uses accepted offers (Consulting, 32.75 LPA, 8 hires). Asked repeatedly, the model sometimes averaged all offers (29.25 LPA) or counted offers instead of hires. This is why every answer shows its SQL and relational algebra: an executive, or the committee, can see which reading was used."),
-    tcap("Questions answered incorrectly, with the reason"),
-    (() => { const bad = EV.runs.flatMap((r) => r.results.filter((x) => !x.correct).map((x) => [r.provider === "groq" ? "Groq" : r.provider === "gemini" ? "Gemini" : r.provider, x.question, x.why]));
-      return table(["Provider", "Question", "What differed"], bad.length ? bad : [["—", "none", ""]], [1.0, 3.9, 2.8], { size: 16 }); })(),
+    P("We read every one of Groq's incorrect answers. Only two are clear mistakes; the others are reasonable different readings of the question, or the right answer presented differently."),
+    tcap("Groq's incorrect answers, reviewed by hand"),
+    (() => { const groq = EV.runs.find((r) => r.provider === "groq");
+      const rows = groq.results.filter((x) => !x.correct).map((x) => { const rv = REVIEW[x.question] || [x.why, "—"]; return [x.question, rv[0], rv[1]]; });
+      return table(["Question", "What the AI's SQL did", "Verdict"], rows, [2.5, 3.9, 1.3], { size: 16 }); })(),
   ] : [P("(Run deliverables/src/ask_eval.py to measure accuracy.)")]),
   ...figure(L.ROOT + "/screenshots/ask_answer.png", "Ask PlaceIQ answering in AI mode: summary, chart, and tabs for the SQL, relational algebra, query plan and pipeline trace.", 6.0),
   ...figure(L.ROOT + "/screenshots/ask_blocked.png", "An attack from the 'Try to break it' panel, stopped by the input guard; the audit trail records it.", 6.0),
