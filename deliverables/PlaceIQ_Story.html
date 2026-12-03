@@ -135,6 +135,50 @@ tr.new td{background:var(--teal-soft)}
 .deliv b{display:block;margin-bottom:4px}
 .deliv span{font-size:14.5px;color:var(--mute)}
 pre.mermaid{background:#fff;border-radius:12px;text-align:center}
+/* schema growth */
+.ruled{border-top:1px solid var(--rule)}
+.grow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin:8px 0 4px}
+.gcol{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;height:100%;cursor:pointer;border:0;background:none;padding:0;font:inherit;color:inherit}
+.gcol b{font:700 18px/1 "Libre Caslon Text",serif;text-align:center;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.gcol i{display:block;background:color-mix(in srgb,var(--teal) 30%,var(--bg));border-radius:4px 4px 0 0;transition:height .5s ease,background .2s}
+.gcol.on i{background:var(--teal)}
+.gcol.past i{background:color-mix(in srgb,var(--teal) 60%,var(--bg))}
+.gcol:hover i{background:var(--teal)}
+.glab{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;font-size:12.5px;color:var(--mute);text-align:center;line-height:1.25}
+.glab span.on{color:var(--ink);font-weight:600}
+.sheet{border:2px solid var(--red);border-radius:10px;padding:8px 10px;margin:14px 0 10px;background:var(--red-soft);transition:opacity .4s}
+.sheet b{color:var(--red);font-size:14px}
+.sheet .pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.sheet .pills span{font:12px "JetBrains Mono",monospace;background:var(--bg);border:1px solid color-mix(in srgb,var(--red) 40%,var(--rule));border-radius:5px;padding:1px 6px}
+.sheet .pills span.k{border-color:var(--red);font-weight:600}
+.sheet.ghost{opacity:.45;border-style:dashed}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.grp{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:10px;min-height:120px}
+.grp h4{margin:0 0 8px;font-size:13.5px;color:var(--mute);font-weight:600}
+.chip{display:block;width:100%;text-align:left;font:500 13.5px "JetBrains Mono",monospace;border:1.5px solid var(--teal);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 8px;margin-bottom:6px;cursor:pointer;line-height:1.3;transition:background .3s}
+.chip small{display:block;font:12px Inter,sans-serif;color:var(--mute);margin-top:2px}
+.chip.new{background:var(--teal);color:#fff;animation:pop .5s ease}
+.chip.new small{color:color-mix(in srgb,#fff 80%,var(--teal))}
+.chip.sel{box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 70%,transparent)}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.empty{font-size:13px;color:var(--mute);font-style:italic}
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.why>div{border-left:4px solid var(--teal);padding:4px 0 4px 12px}
+.why>div.dec{border-color:var(--red)}
+.why h4{margin:0 0 4px;font-size:13.5px;color:var(--mute);font-weight:600}
+.why p{margin:0;font-size:15px}
+.layerbar{display:none;gap:8px;flex-wrap:wrap;margin-top:12px}
+.layerbar.on{display:flex}
+.layerbar span{background:var(--sand);border:1px solid var(--rule);border-radius:8px;padding:6px 10px;font-size:13.5px}
+.tdet{margin-top:12px;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;background:var(--bg)}
+.tdet code{white-space:normal}
+.split-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.split-b{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.sticky{position:sticky;top:16px}
+.chip{overflow-wrap:anywhere}
+@media(max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.split-a,.split-b{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+@media(max-width:600px){.why{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.board{grid-template-columns:minmax(0,1fr)}.glab{font-size:11px}}
 footer{font-size:14px;color:var(--mute)}
 @media(max-width:900px){.two,.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
@@ -172,7 +216,7 @@ footer{font-size:14px;color:var(--mute)}
   <nav class="route" aria-label="The build, chapter by chapter">
     <div class="phase p1"><div><b>Phase 1</b><span>28 Oct · the database</span></div>
       <div class="line">
-        <a class="stop" href="#problem"><i></i>The problem</a><a class="stop" href="#rules"><i></i>Rules in the database</a><a class="stop" href="#design"><i></i>Designing the tables</a><a class="stop" href="#speed"><i></i>Making it fast</a><a class="stop" href="#locks"><i></i>Two clicks at once</a><a class="stop" href="#injection"><i></i>App, API and injection</a>
+        <a class="stop" href="#problem"><i></i>The problem</a><a class="stop" href="#rules"><i></i>Rules in the database</a><a class="stop" href="#design"><i></i>Designing the tables</a><a class="stop" href="#schema"><i></i>How the schema grew</a><a class="stop" href="#speed"><i></i>Making it fast</a><a class="stop" href="#locks"><i></i>Two clicks at once</a><a class="stop" href="#injection"><i></i>App, API and injection</a>
       </div></div>
     <div class="phase p2"><div><b>Phase 2</b><span>3 Dec · the AI analyst</span></div>
       <div class="line">
@@ -280,6 +324,35 @@ footer{font-size:14px;color:var(--mute)}
   APPLICATION ||--o| OFFER : "results in"</pre>
     </div>
   </div>
+</div></section>
+
+<section class="band ruled" id="schema"><div class="wrap">
+  <div class="chap-h"><em>Phase 1 · How the schema grew</em></div>
+  <h2>From one spreadsheet to 22 tables: each one appeared for a reason</h2>
+  <p class="lede" style="margin-bottom:6px">No table was invented up front. Each one split off when a dependency, an anomaly or a real-world fact demanded it. Step through the eight stages, or press play; click any table to see its columns and why it exists.</p>
+  <div class="two split-a" style="margin-top:20px">
+    <div>
+      <div class="grow" id="grow" role="group" aria-label="Number of tables at each stage"></div>
+      <div class="glab" id="glab"></div>
+      <div class="stepper" style="margin-top:14px"><button class="btn" id="sg-prev">← Back</button><button class="btn" id="sg-play">▶ Play</button><button class="btn" id="sg-next">Next stage →</button></div>
+      <div class="sheet" id="sg-sheet"></div>
+      <p class="small mute" style="margin-top:14px"><span class="tag">teal</span>tables that appear at this stage · white: tables from earlier stages. The bar height is the number of tables after each stage.</p>
+    </div>
+    <div class="panel">
+      <div class="small mute" id="sg-n"></div>
+      <h3 id="sg-h" style="font-size:23px;margin:2px 0 10px"></h3>
+      <div class="why">
+        <div><h4>What we noticed</h4><p id="sg-saw"></p></div>
+        <div><h4>The question</h4><p id="sg-q"></p></div>
+        <div><h4>Options</h4><p id="sg-opt"></p></div>
+        <div class="dec"><h4>Decision</h4><p id="sg-dec"></p></div>
+      </div>
+    </div>
+  </div>
+  <div class="board" id="board" style="margin-top:18px"></div>
+  <div class="layerbar" id="layerbar"><span>Views derive "placed" status</span><span>Triggers enforce cross-table rules</span><span>Row locks for offer acceptance</span><span>placeiq_analyst role: SELECT only</span><span>REST API</span><span>AI analyst</span></div>
+  <div class="tdet" id="tdet"></div>
+  <p class="small mute" style="margin-top:18px">The stages follow sections 4 and 5 of the project's design document (01_design.md). J stands for a job's natural key: company + cycle + job title.</p>
 </div></section>
 
 <section class="band alt" id="speed"><div class="wrap two">
@@ -454,9 +527,9 @@ $env:OPENROUTER_API_KEY = "sk-or-..."   # optional
   <div class="chap-h"><em>Reflection · From the course to the project</em></div>
   <h2>Every unit of the DBMS course became a working part of PlaceIQ</h2>
   <p class="lede" style="margin-bottom:22px">The course teaches each idea on its own, with small textbook examples. Building one real system showed how they depend on each other, and taught a few lessons that only appear in practice.</p>
-  <div class="two" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)">
+  <div class="two split-b">
     <div class="qs" id="unit-btns" role="group" aria-label="Course topic"></div>
-    <div class="panel" style="position:sticky;top:16px">
+    <div class="panel sticky">
       <div class="small mute" id="unit-n"></div>
       <h3 id="unit-h" style="font-size:24px;margin:2px 0 14px"></h3>
       <div class="log">
@@ -523,8 +596,8 @@ const T = (n, cols, big) => `<div class="tb${big?' big':''}"><b>${n}</b><span>${
 const NF = [
   ['Start: one big sheet', [T('Sheet','roll_no, name, email, prog_code, prog_name, company, sector, hq_city, job_title, pay, min_cgpa, round_no, round_type, slot, result',1)], 'Everything about a student, a company, a job and a round is repeated on every row. Some cells hold lists ("skills: SQL, Python"). This is where the anomalies come from.'],
   ['1NF: one value per cell', [T('Sheet','<u>roll_no</u>, name, email, prog_code, prog_name, <u>company</u>, sector, hq_city, <u>job_title</u>, pay, min_cgpa, <u>round_no</u>, round_type, slot, result',1)], 'Lists are split into separate rows, so every cell holds one value. The key is now (roll_no, job, round_no). Still lots of repetition.'],
-  ['2NF: facts about part of the key move out', [T('Student','<u>roll_no</u>, name, email, prog_code, prog_name'), T('Job','<u>J</u>, company, sector, hq_city, pay'), T('Round','<u>J, round_no</u>, round_type'), T('Application','<u>roll_no, J</u>, status'), T('Interview','<u>roll_no, J, round_no</u>, slot, result')], 'A student\'s name depends on roll_no alone, not on the job or round, so it moves to its own table. Same for job and round facts. (J stands for the job: company + cycle + title.)'],
-  ['3NF / BCNF: facts about non-key columns move out', [T('Program','<u>prog_code</u>, prog_name'), T('Student','<u>roll_no</u>, name, email, prog_code'), T('Company','<u>company</u>, sector, hq_city'), T('Job','<u>J</u>, pay'), T('Eligibility','<u>J, prog_code</u>, min_cgpa'), T('Round','<u>J, round_no</u>, round_type'), T('Application','<u>roll_no, J</u>, status'), T('Interview','<u>roll_no, J, round_no</u>, slot, result')], 'hq_city depends on company, which is not the job\'s key, so Company becomes its own table; likewise Program. Now every determinant is a key: BCNF. The full design grows to 22 tables as people, offers, cycles, skills and sponsors are added.'],
+  ['2NF: facts about part of the key move out', [T('Student','<u>roll_no</u>, name, email, prog_code, prog_name, cgpa'), T('Company','<u>company</u>, sector, hq_city'), T('Job','<u>J</u>, role_type, pay'), T('Round','<u>J, round_no</u>, round_type'), T('Application','<u>roll_no, J</u>, status, min_cgpa'), T('Interview','<u>roll_no, J, round_no</u>, slot, result')], 'A student\'s name depends on roll_no alone, and a company\'s city on company alone: each is only part of the key. So each moves to its own table, as do job and round facts. (J stands for the job: company + cycle + title.)'],
+  ['3NF / BCNF: facts about non-key columns move out', [T('Program','<u>prog_code</u>, prog_name'), T('Student','<u>roll_no</u>, name, email, prog_code, cgpa'), T('Company','<u>company</u>, sector, hq_city'), T('Job','<u>J</u>, role_type, pay'), T('Eligibility','<u>J, prog_code</u>, min_cgpa'), T('Round','<u>J, round_no</u>, round_type'), T('Application','<u>roll_no, J</u>, status'), T('Interview','<u>roll_no, J, round_no</u>, slot, result')], 'prog_name depends on prog_code, a non-key column, so Program moves out. min_cgpa depends on (job, program), so Eligibility moves out. Now every determinant is a key: BCNF. The next chapter shows how this grows to 22 tables.'],
 ];
 let nf = 0;
 const drawNF = () => { const [t, tabs, txt] = NF[nf];
@@ -534,6 +607,81 @@ const drawNF = () => { const [t, tabs, txt] = NF[nf];
 $('nf-prev').onclick = () => { if (nf > 0) { nf--; drawNF(); } };
 $('nf-next').onclick = () => { if (nf < NF.length - 1) { nf++; drawNF(); } };
 drawNF();
+
+/* ---- schema growth ---- */
+const GROUPS = ['People','Programs and skills','Companies and jobs','Recruitment pipeline','Sponsors and audit'];
+// id: [group, born stage, names/columns by stage {stage: [name, cols]}, emerged from, why]
+const TB = {
+  student_skill:[1,1,{1:['StudentSkill','<u>roll_no, skill</u>'],5:['student_skill','<u>student_id, skill_id</u>, proficiency']},'the sheet','skills held a list ("Python, SQL, R"). A list breaks 1NF, and one row per skill would multiply every interview round by every skill (the multi-valued dependency roll_no →→ skills).'],
+  student:[0,2,{2:['Student','<u>roll_no</u>, name, email, prog_code, prog_name, cgpa'],3:['Student','<u>roll_no</u>, name, email, prog_code, cgpa'],5:['student','<u>person_id</u>, roll_no, program_id, batch_year, cgpa, active_backlogs, opted_out']},'the sheet','FD1: roll_no → name, email, prog_code, cgpa. These depend on only part of the key, so they leave (2NF). Changing a student\'s email now touches one row.'],
+  company:[2,2,{2:['Company','<u>company</u>, sector, hq_city'],5:['company','<u>company_id</u>, company_name, sector, hq_city, website, sponsor_id']},'the sheet','FD4: company → sector, hq_city. company is part of the key, so this is a partial dependency (2NF). This removes the update anomaly: the HQ city is stored once.'],
+  job_role:[2,2,{2:['Job','<u>company, cycle, job_title</u>, role_type, pay'],5:['job_role','<u>job_id</u>, company_id, cycle_id, posted_by, title, role_type, location, openings, application_deadline']},'the sheet','FD5: J → role_type, pay (2NF). A job can now be recorded before anyone applies: the insertion anomaly is gone. Later the three-column key J is replaced by job_id, with J kept UNIQUE.'],
+  interview_round:[3,2,{2:['Round','<u>J, round_no</u>, round_type'],5:['interview_round','<u>job_id, round_no</u>, round_type, is_elimination']},'the sheet','FD7: (J, round_no) → round_type (2NF). In the ER model it is a weak entity: a round only exists inside its job, so its key includes job_id.'],
+  application:[3,2,{2:['Application','<u>roll_no, J</u>, app_status, min_cgpa'],3:['Application','<u>roll_no, J</u>, app_status'],5:['application','<u>application_id</u>, student_id, job_id, applied_at, status, status_updated_at']},'the sheet','FD8: (roll_no, J) → app_status (2NF). Deleting a student\'s application no longer deletes the job: the deletion anomaly is gone.'],
+  interview:[3,2,{2:['Interview','<u>roll_no, J, round_no</u>, slot, result'],5:['interview','<u>student_id, job_id, round_no</u>, slot_start, slot_end, venue, result, score']},'the sheet','FD9: slot and result depend on the whole key, so this is what remains of the sheet. Two composite foreign keys sharing job_id make sure a student is only interviewed in rounds of a job they applied to (BR-7).'],
+  program:[1,3,{3:['Program','<u>prog_code</u>, prog_name'],5:['program','<u>program_id</u>, program_code, program_name, duration_months']},'Student','roll_no → prog_code → prog_name is a transitive chain: prog_name depends on a non-key column (3NF).'],
+  eligibility:[2,3,{3:['Eligibility','<u>J, prog_code</u>, min_cgpa'],5:['eligibility','<u>job_id, program_id</u>, min_cgpa, max_backlogs']},'Application','FD6: (J, prog_code) → min_cgpa. Application only reached min_cgpa through roll_no → prog_code, a transitive dependency (3NF). Now each job sets a cut-off per program.'],
+  person:[0,5,{5:['person','<u>person_id</u>, first_name, last_name, email, phone, created_at']},'generalization','Students, recruiters, alumni and committee members all have a name, email and phone, and one person can be several of them. So the shared columns go up into Person (an overlapping specialization).'],
+  recruiter:[0,5,{5:['recruiter','<u>person_id</u>, company_id, designation']},'Person','Who posts a job. A composite foreign key makes sure the recruiter works for that job\'s company (BR-5), with no trigger needed.'],
+  alumnus:[0,5,{5:['alumnus','<u>person_id</u>, program_id, graduation_year, current_employer, sponsor_id']},'Person','Graduates who stay connected, and can sponsor placement activities.'],
+  committee_member:[0,5,{5:['committee_member','<u>person_id</u>, cc_role, term_start, term_end']},'Person','Students who run placements. A student can also be a committee member, which is why the specialization must be overlapping.'],
+  placement_cycle:[2,5,{5:['placement_cycle','<u>cycle_id</u>, cycle_name, cycle_type, academic_year, start_date, end_date']},'Job','"cycle" was just text inside J. It has dates and its own rule (one accepted offer per cycle), so it became an entity.'],
+  internship_role:[2,5,{5:['internship_role','<u>job_id</u>, role_type, stipend_monthly, duration_weeks, ppo_possible']},'Job','"pay" meant a monthly stipend for internships but a yearly CTC for full-time jobs. One table per subtype keeps every column NOT NULL.'],
+  fulltime_role:[2,5,{5:['fulltime_role','<u>job_id</u>, role_type, ctc_lpa, fixed_lpa, joining_bonus']},'Job','The other subtype. A discriminator column makes the split disjoint (never both); a deferred trigger makes it total (always one).'],
+  skill:[1,5,{5:['skill','<u>skill_id</u>, skill_name']},'StudentSkill','A catalogue, so "SQL" is spelled one way everywhere and jobs can refer to the same skills.'],
+  job_required_skill:[1,5,{5:['job_required_skill','<u>job_id, skill_id</u>, min_proficiency']},'job requirements','Jobs require skills: a many-to-many relationship becomes a bridge table. It powers the "has every required skill" division query.'],
+  offer:[3,5,{5:['offer','<u>offer_id</u>, student_id, job_id, offered_at, response_deadline, status, responded_at']},'Application','An offer has its own life: a deadline, then accepted or declined. At most one per application (1:1), so it gets its own table with a UNIQUE foreign key. CTC is not copied in: offer → job → CTC would be transitive.'],
+  sponsor:[4,6,{6:['sponsor','<u>sponsor_id</u>, sponsor_type']},'category','A sponsor is a company or an alumnus: a category (union type). A shared surrogate key lets a sponsorship point at either kind.'],
+  sponsorship:[4,6,{6:['sponsorship','<u>sponsorship_id</u>, sponsor_id, cycle_id, purpose, amount_inr']},'Sponsor','Who funded what, in which cycle.'],
+  placement_log:[4,6,{6:['placement_log','<u>log_id</u>, student_id, job_id, action, details, logged_at']},'triggers','An audit trail. The triggers write every application, offer and cascade here, so the dashboard can show what happened and when.'],
+};
+const SHEET_COLS = 'roll_no name email prog_code prog_name cgpa skills company sector hq_city cycle job_title role_type pay min_cgpa round_no round_type slot result app_status'.split(' ');
+const SHEET_KEY = ['roll_no','company','cycle','job_title','round_no'];
+const STAGES2 = [
+  ['UNF','Start: the committee\'s spreadsheet','One sheet with 20 columns. A student\'s details repeat on every round of every job; a company\'s city repeats for every applicant.','Before splitting anything: which columns decide which?','Start fixing anomalies one by one, or first write down every dependency.','List every functional dependency first (FD1–FD9, plus roll_no →→ skills). Every later split follows from one of them, which makes each decision checkable.'],
+  ['1NF','1NF: one value per cell','The skills cell holds a list: "Python, SQL, R". A list can\'t be searched, checked or joined reliably.','How do we make every cell hold one value?','(a) One row per skill, but rows then multiply: every round × every skill. (b) Move skills to their own table.','(b): StudentSkill(roll_no, skill). The rest of the sheet now has a five-column key: roll_no, company, cycle, job_title, round_no.'],
+  ['2NF','2NF: facts about part of the key move out','Most columns depend on only part of that five-column key. A student\'s name depends on roll_no alone; a company\'s city on company alone.','Which facts belong to the student, the company, the job, the round, or the application?','Keep one table and live with the anomalies, or split on each partial dependency.','Split on each one. The sheet dissolves into six tables, and all three anomalies disappear: a job can exist with no applicants, and a city is stored once.'],
+  ['3NF','3NF: no facts about non-key columns','Two chains remain: roll_no → prog_code → prog_name, and Application reaching min_cgpa through the student\'s program.','Is any non-key column deciding another non-key column?','Leave the chains in, or split them out.','Split: Program(prog_code, prog_name) and Eligibility(J, prog_code, min_cgpa). The cut-off is now set per job and per program.'],
+  ['BCNF','BCNF: check every determinant','Student has a second determinant: email → roll_no. And we considered a Panel table where each recruiter interviews for exactly one job.','Is every determinant a candidate key? Is anything lost?','For Panel: accept 3NF, or reach BCNF but lose the ability to check one rule inside a single table.','All nine tables pass: email is itself a candidate key. Panel was dropped, since the business never needed "one recruiter, one job". Every split is lossless and dependency-preserving.'],
+  ['EER','Real-world structure: people, jobs, offers','Normal forms say nothing about people sharing details across roles, internships versus full-time pay, or an offer\'s own deadline.','What does the EER model add that FDs alone don\'t show?','One wide table per thing with many NULLs, or subclass tables sharing a key (Elmasri–Navathe option 8A).','Surrogate keys (job_id, person_id) replace long natural keys, which stay UNIQUE. Person is generalized; jobs split into internship and full-time; cycle, skill catalogue and offer become tables. 9 → 19.'],
+  ['Final','Sponsors and an audit trail: 22 tables','Companies and alumni both sponsor activities. And every important event should leave a record.','How do two different kinds of thing play the same role?','A nullable column for each sponsor type, or a category with a shared key.','A sponsor category (union type) with a shared surrogate key, a sponsorship table, and placement_log written by triggers. 22 tables, all in BCNF.'],
+  ['Logic','On top: derived values, triggers, roles, the app','Some facts must never be stored twice: "placed" status, an offer\'s CTC, the cycle of an application.','Store them for speed, or derive them?','Store and keep in sync with triggers, or derive with views and joins.','Derive: views compute status, joins reach CTC and cycle. Triggers enforce cross-table rules, locks guard offer acceptance, a SELECT-only role serves the AI, and the API and dashboard sit on top.'],
+];
+const COUNTS = STAGES2.map((_, s) => (s < 2 ? 1 : 0) + Object.values(TB).filter(t => t[1] <= s).length);
+let sg = 0, sgSel = null, sgTimer = null;
+const nameAt = (t, s) => { const ks = Object.keys(t[2]).map(Number).filter(k => k <= s); return t[2][Math.max(...ks)]; };
+const drawSG = () => {
+  const st = STAGES2[sg], maxC = Math.max(...COUNTS);
+  $('grow').innerHTML = COUNTS.map((c, i) => `<button class="gcol ${i === sg ? 'on' : i < sg ? 'past' : ''}" data-s="${i}" aria-label="Stage ${STAGES2[i][0]}: ${c} tables"><b>${c}</b><i style="height:${Math.max(6, c / maxC * 110)}px"></i></button>`).join('');
+  $('glab').innerHTML = STAGES2.map((x, i) => `<span class="${i === sg ? 'on' : ''}">${x[0]}</span>`).join('');
+  $('sg-n').textContent = `Stage ${sg + 1} of ${STAGES2.length} · ${COUNTS[sg]} table${COUNTS[sg] > 1 ? 's' : ''}`;
+  $('sg-h').textContent = st[1]; $('sg-saw').textContent = st[2]; $('sg-q').textContent = st[3]; $('sg-opt').textContent = st[4]; $('sg-dec').textContent = st[5];
+  const sh = $('sg-sheet');
+  if (sg <= 1) { sh.className = 'sheet'; sh.innerHTML = `<b>${sg === 0 ? 'The spreadsheet (unnormalised)' : 'Sheet in 1NF: key underlined'}</b><div class="pills">${SHEET_COLS.filter(c => sg === 0 || c !== 'skills').map(c => `<span class="${sg === 1 && SHEET_KEY.includes(c) ? 'k' : ''}">${c}</span>`).join('')}</div>`; }
+  else if (sg === 2) { sh.className = 'sheet ghost'; sh.innerHTML = '<b>The sheet has dissolved into the tables below.</b>'; }
+  else { sh.className = 'sheet'; sh.hidden = true; }
+  if (sg <= 2) sh.hidden = false;
+  $('board').innerHTML = GROUPS.map((g, gi) => {
+    const items = Object.entries(TB).filter(([, t]) => t[0] === gi && t[1] <= sg);
+    return `<div class="grp"><h4>${g}</h4>${items.length ? items.map(([id, t]) => { const [n] = nameAt(t, sg);
+      return `<button class="chip ${t[1] === sg ? 'new' : ''} ${sgSel === id ? 'sel' : ''}" data-id="${id}">${esc(n)}${t[1] === sg ? `<small>new · from ${esc(t[3])}</small>` : ''}</button>`; }).join('') : '<div class="empty">nothing yet</div>'}</div>`;
+  }).join('');
+  $('layerbar').classList.toggle('on', sg === STAGES2.length - 1);
+  const pick = sgSel && TB[sgSel] && TB[sgSel][1] <= sg ? sgSel : Object.entries(TB).find(([, t]) => t[1] === sg)?.[0];
+  if (pick) { const t = TB[pick], [n, cols] = nameAt(t, sg);
+    $('tdet').innerHTML = `<div style="font-weight:600">${esc(n)} <span class="small mute">· appeared at ${STAGES2[t[1]][0]}, from ${esc(t[3])}</span></div><div style="margin:6px 0"><code>${cols}</code></div><div class="small">${esc(t[4])}</div>`; }
+  else $('tdet').innerHTML = '<div class="small mute">Underlined columns are the key. Press Next to see the first table split off.</div>';
+  $('sg-prev').disabled = sg === 0; $('sg-next').disabled = sg === STAGES2.length - 1;
+};
+const goSG = s => { sg = Math.max(0, Math.min(STAGES2.length - 1, s)); sgSel = null; drawSG(); };
+const stopPlay = () => { clearInterval(sgTimer); sgTimer = null; $('sg-play').textContent = '▶ Play'; };
+$('sg-prev').onclick = () => { stopPlay(); goSG(sg - 1); };
+$('sg-next').onclick = () => { stopPlay(); goSG(sg + 1); };
+$('sg-play').onclick = () => { if (sgTimer) return stopPlay(); if (sg === STAGES2.length - 1) goSG(0);
+  $('sg-play').textContent = '❚❚ Pause'; sgTimer = setInterval(() => { if (sg >= STAGES2.length - 1) return stopPlay(); goSG(sg + 1); }, 4500); };
+$('grow').onclick = e => { const b = e.target.closest('.gcol'); if (b) { stopPlay(); goSG(+b.dataset.s); } };
+$('board').onclick = e => { const b = e.target.closest('.chip'); if (b) { sgSel = b.dataset.id; drawSG(); } };
+drawSG();
 
 /* ---- index ---- */
 const IDX = [
